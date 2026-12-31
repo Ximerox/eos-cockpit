@@ -17,7 +17,10 @@
           "max_charge_w": "Maximum charge power",
           "max_discharge_w": "Maximum discharge power",
           "max_plan_age_min": "Plan is valid for at most",
-          "reassert_min": "Repeat command after"
+          "reassert_min": "Repeat command after",
+          "capacity_kwh": "Usable capacity",
+          "min_soc": "Minimum state of charge",
+          "max_soc": "Maximum state of charge"
         },
         "data_description": {
           "soc_entity": "Reported to EOS every minute.",
@@ -52,10 +55,67 @@
           "release_charge_a": "Charge current in normal operation (A)",
           "charge_target_soc": "Target state of charge for grid charge (%)"
         }
+      },
+      "location": {
+        "title": "Location",
+        "description": "For weather and PV forecast. Taken from EOS or Home Assistant.",
+        "data": {
+          "latitude": "Latitude",
+          "longitude": "Longitude"
+        }
+      },
+      "pv": {
+        "title": "PV plane {number}",
+        "description": "One plane per orientation. Azimuth in degrees: 0 = north, 90 = east, 180 = south, 270 = west. Without \"Another plane\" all following planes are dropped.",
+        "data": {
+          "name": "Name",
+          "kwp": "Peak power",
+          "tilt": "Tilt",
+          "azimuth": "Azimuth",
+          "inverter_w": "Inverter power (empty = as peak power)",
+          "pv_provider": "Forecast provider",
+          "add_another": "Another plane"
+        }
+      },
+      "price": {
+        "title": "Electricity price",
+        "description": "Where EOS gets the import prices from.",
+        "data": {
+          "price_provider": "Source"
+        }
+      },
+      "price_tibber": {
+        "title": "Tibber",
+        "description": "The access token is available at developer.tibber.com. It is handed to EOS and not stored here. Leave empty when EOS already has it.",
+        "data": {
+          "tibber_token": "Access token"
+        }
+      },
+      "price_fixed": {
+        "title": "Fixed electricity price",
+        "data": {
+          "fixed_price_ct": "Price per kWh, gross"
+        }
+      },
+      "energy": {
+        "title": "Feed-in, consumption, weather",
+        "data": {
+          "feed_in_ct": "Feed-in tariff",
+          "year_kwh": "Yearly consumption of the house",
+          "weather_provider": "Weather service"
+        },
+        "data_description": {
+          "year_kwh": "Without wallbox and heat pump when these become devices of their own later."
+        }
+      },
+      "apply": {
+        "title": "Transfer to EOS",
+        "description": "EOS refused a value: {detail}\n\n\"Submit\" tries again."
       }
     },
     "error": {
-      "cannot_connect": "EOS does not answer at this address."
+      "cannot_connect": "EOS does not answer at this address.",
+      "eos_rejected": "EOS did not accept the settings."
     },
     "abort": {
       "single_instance_allowed": "EOS Cockpit is already set up."
@@ -67,6 +127,18 @@
         "none": "Display only",
         "script": "Your own scripts (any hardware)",
         "victron_gx": "Victron GX (ESS) through HA entities"
+      }
+    },
+    "pv_provider": {
+      "options": {
+        "PVForecastAkkudoktor": "Akkudoktor (no account)",
+        "PVForecastForecastSolar": "Forecast.Solar (no account)"
+      }
+    },
+    "price_provider": {
+      "options": {
+        "tibber": "Tibber (dynamic)",
+        "fixed": "Fixed price"
       }
     }
   },
@@ -130,7 +202,10 @@
           "max_charge_w": "Maximum charge power",
           "max_discharge_w": "Maximum discharge power",
           "max_plan_age_min": "Plan is valid for at most",
-          "reassert_min": "Repeat command after"
+          "reassert_min": "Repeat command after",
+          "capacity_kwh": "Usable capacity",
+          "min_soc": "Minimum state of charge",
+          "max_soc": "Maximum state of charge"
         },
         "data_description": {
           "soc_entity": "Reported to EOS every minute.",
@@ -165,7 +240,79 @@
           "release_charge_a": "Charge current in normal operation (A)",
           "charge_target_soc": "Target state of charge for grid charge (%)"
         }
+      },
+      "location": {
+        "title": "Location",
+        "description": "For weather and PV forecast. Taken from EOS or Home Assistant.",
+        "data": {
+          "latitude": "Latitude",
+          "longitude": "Longitude"
+        }
+      },
+      "pv": {
+        "title": "PV plane {number}",
+        "description": "One plane per orientation. Azimuth in degrees: 0 = north, 90 = east, 180 = south, 270 = west. Without \"Another plane\" all following planes are dropped.",
+        "data": {
+          "name": "Name",
+          "kwp": "Peak power",
+          "tilt": "Tilt",
+          "azimuth": "Azimuth",
+          "inverter_w": "Inverter power (empty = as peak power)",
+          "pv_provider": "Forecast provider",
+          "add_another": "Another plane"
+        }
+      },
+      "price": {
+        "title": "Electricity price",
+        "description": "Where EOS gets the import prices from.",
+        "data": {
+          "price_provider": "Source"
+        }
+      },
+      "price_tibber": {
+        "title": "Tibber",
+        "description": "The access token is available at developer.tibber.com. It is handed to EOS and not stored here. Leave empty when EOS already has it.",
+        "data": {
+          "tibber_token": "Access token"
+        }
+      },
+      "price_fixed": {
+        "title": "Fixed electricity price",
+        "data": {
+          "fixed_price_ct": "Price per kWh, gross"
+        }
+      },
+      "energy": {
+        "title": "Feed-in, consumption, weather",
+        "data": {
+          "feed_in_ct": "Feed-in tariff",
+          "year_kwh": "Yearly consumption of the house",
+          "weather_provider": "Weather service"
+        },
+        "data_description": {
+          "year_kwh": "Without wallbox and heat pump when these become devices of their own later."
+        }
+      },
+      "apply": {
+        "title": "Transfer to EOS",
+        "description": "EOS refused a value: {detail}\n\n\"Submit\" tries again."
+      },
+      "init": {
+        "title": "EOS Cockpit settings",
+        "description": "Changes apply only after \"Save and transfer to EOS\".",
+        "menu_options": {
+          "location": "Location",
+          "pv": "PV system",
+          "price": "Electricity price",
+          "energy": "Feed-in, consumption, weather",
+          "battery": "Battery",
+          "driver": "Control",
+          "apply": "Save and transfer to EOS"
+        }
       }
+    },
+    "error": {
+      "eos_rejected": "EOS did not accept the settings."
     }
   }
 }

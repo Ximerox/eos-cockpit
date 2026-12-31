@@ -40,6 +40,18 @@ class EosClient:
     async def solution(self) -> dict:
         return await self._request("GET", "/v1/energy-management/optimization/solution", timeout=30)
 
+    async def put_config(self, path: str, value, secret: bool = False) -> None:
+        """Set one value of the configuration. The answer of EOS (the whole configuration) is dropped."""
+        try:
+            await self._request("PUT", "/v1/config/" + path, json=value, timeout=60)
+        except EosError:
+            if secret:  # the answer of EOS to a refused value can repeat the value
+                raise EosError(f"PUT {path}: refused") from None
+            raise
+
+    async def save_config(self) -> None:
+        await self._request("PUT", "/v1/config/file", timeout=30)
+
     async def put_measurement(self, key: str, value: float, when: datetime) -> None:
         await self._request("PUT", "/v1/measurement/value",
                             params={"datetime": when.isoformat(), "key": key, "value": str(value)})

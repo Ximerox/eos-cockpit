@@ -4,14 +4,16 @@ Home-Assistant-Integration für [Akkudoktor EOS](https://github.com/Akkudoktor-E
 Sie liest den Plan von EOS, meldet den Ladestand des Speichers und setzt den Plan über ein
 austauschbares Hardware-Modul um.
 
-Stand: 0.1.0, erste Stufe. Die Konfiguration von EOS selbst (PV, Preise, Last) schreibt die
-Integration noch nicht.
+Stand: 0.2.0. Standort, PV-Flächen, Strompreis (Tibber oder fest), Einspeisung, Jahresverbrauch,
+Wetterdienst und Speicher werden im Dialog abgefragt und nach EOS geschrieben. EOSdash wird dafür
+nicht gebraucht. Der Tibber-Token wird an EOS übergeben und in Home Assistant nicht gespeichert.
 
 ## Einrichtung
 
 1. Repository im Marketplace (HACS) als benutzerdefiniertes Repository vom Typ „Integration" hinzufügen, installieren, Home Assistant neu starten.
 2. Einstellungen > Geräte & Dienste > Integration hinzufügen > „EOS Cockpit".
-3. Speicher und Ladestand-Sensor auswählen, Modul wählen.
+3. Den Dialog durchgehen. Vorhandene Werte aus EOS sind vorbelegt; geschrieben wird nur, was abweicht.
+4. Später ändern: „Konfigurieren" öffnet ein Menü mit denselben Abschnitten.
 
 Gesteuert wird erst, wenn der Schalter „Steuerung durch EOS" an ist. Der Schalter „Trockenlauf"
 ist anfangs an: Befehle werden dann nur protokolliert (Sensor „Letzte Aktion").
@@ -46,3 +48,6 @@ Einspeisung, geplanten Ladestand und Modus.
 ## Tests
 
     python tests/test_plan.py http://<eos>:8503
+    python tests/test_eos_config.py http://<eos>:8503
+
+Mit Adresse lesen die Tests nur von EOS.

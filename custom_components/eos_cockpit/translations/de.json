@@ -17,7 +17,10 @@
           "max_charge_w": "Maximale Ladeleistung",
           "max_discharge_w": "Maximale Entladeleistung",
           "max_plan_age_min": "Plan gilt höchstens",
-          "reassert_min": "Befehl wiederholen nach"
+          "reassert_min": "Befehl wiederholen nach",
+          "capacity_kwh": "Nutzbare Kapazität",
+          "min_soc": "Minimaler Ladestand",
+          "max_soc": "Maximaler Ladestand"
         },
         "data_description": {
           "soc_entity": "Wird jede Minute an EOS gemeldet.",
@@ -52,10 +55,67 @@
           "release_charge_a": "Ladestrom im Normalbetrieb (A)",
           "charge_target_soc": "Ziel-Ladestand beim Netzladen (%)"
         }
+      },
+      "location": {
+        "title": "Standort",
+        "description": "Für Wetter und PV-Prognose. Vorbelegt aus EOS oder Home Assistant.",
+        "data": {
+          "latitude": "Breitengrad",
+          "longitude": "Längengrad"
+        }
+      },
+      "pv": {
+        "title": "PV-Fläche {number}",
+        "description": "Eine Fläche je Ausrichtung. Ausrichtung in Grad: 0 = Nord, 90 = Ost, 180 = Süd, 270 = West. Ohne Haken bei „Weitere Fläche“ entfallen alle folgenden Flächen.",
+        "data": {
+          "name": "Name",
+          "kwp": "Leistung",
+          "tilt": "Neigung",
+          "azimuth": "Ausrichtung",
+          "inverter_w": "Wechselrichterleistung (leer = wie Modulleistung)",
+          "pv_provider": "Prognose-Anbieter",
+          "add_another": "Weitere Fläche"
+        }
+      },
+      "price": {
+        "title": "Strompreis",
+        "description": "Woher EOS die Bezugspreise bekommt.",
+        "data": {
+          "price_provider": "Quelle"
+        }
+      },
+      "price_tibber": {
+        "title": "Tibber",
+        "description": "Den Zugangs-Token gibt es unter developer.tibber.com. Er wird an EOS übergeben und hier nicht gespeichert. Leer lassen, wenn EOS ihn schon hat.",
+        "data": {
+          "tibber_token": "Zugangs-Token"
+        }
+      },
+      "price_fixed": {
+        "title": "Fester Strompreis",
+        "data": {
+          "fixed_price_ct": "Arbeitspreis brutto"
+        }
+      },
+      "energy": {
+        "title": "Einspeisung, Verbrauch, Wetter",
+        "data": {
+          "feed_in_ct": "Einspeisevergütung",
+          "year_kwh": "Jahresverbrauch Haus",
+          "weather_provider": "Wetterdienst"
+        },
+        "data_description": {
+          "year_kwh": "Ohne Wallbox und Wärmepumpe, wenn diese später eigene Geräte werden."
+        }
+      },
+      "apply": {
+        "title": "Übertragung nach EOS",
+        "description": "EOS hat einen Wert abgelehnt: {detail}\n\nMit „Absenden“ wird es erneut versucht."
       }
     },
     "error": {
-      "cannot_connect": "EOS antwortet unter dieser Adresse nicht."
+      "cannot_connect": "EOS antwortet unter dieser Adresse nicht.",
+      "eos_rejected": "EOS hat die Einstellungen nicht angenommen."
     },
     "abort": {
       "single_instance_allowed": "EOS Cockpit ist schon eingerichtet."
@@ -67,6 +127,18 @@
         "none": "Nur anzeigen",
         "script": "Eigene Skripte (jede Hardware)",
         "victron_gx": "Victron GX (ESS) über HA-Entitäten"
+      }
+    },
+    "pv_provider": {
+      "options": {
+        "PVForecastAkkudoktor": "Akkudoktor (ohne Zugang)",
+        "PVForecastForecastSolar": "Forecast.Solar (ohne Zugang)"
+      }
+    },
+    "price_provider": {
+      "options": {
+        "tibber": "Tibber (dynamisch)",
+        "fixed": "Fester Preis"
       }
     }
   },
@@ -130,7 +202,10 @@
           "max_charge_w": "Maximale Ladeleistung",
           "max_discharge_w": "Maximale Entladeleistung",
           "max_plan_age_min": "Plan gilt höchstens",
-          "reassert_min": "Befehl wiederholen nach"
+          "reassert_min": "Befehl wiederholen nach",
+          "capacity_kwh": "Nutzbare Kapazität",
+          "min_soc": "Minimaler Ladestand",
+          "max_soc": "Maximaler Ladestand"
         },
         "data_description": {
           "soc_entity": "Wird jede Minute an EOS gemeldet.",
@@ -165,7 +240,79 @@
           "release_charge_a": "Ladestrom im Normalbetrieb (A)",
           "charge_target_soc": "Ziel-Ladestand beim Netzladen (%)"
         }
+      },
+      "location": {
+        "title": "Standort",
+        "description": "Für Wetter und PV-Prognose. Vorbelegt aus EOS oder Home Assistant.",
+        "data": {
+          "latitude": "Breitengrad",
+          "longitude": "Längengrad"
+        }
+      },
+      "pv": {
+        "title": "PV-Fläche {number}",
+        "description": "Eine Fläche je Ausrichtung. Ausrichtung in Grad: 0 = Nord, 90 = Ost, 180 = Süd, 270 = West. Ohne Haken bei „Weitere Fläche“ entfallen alle folgenden Flächen.",
+        "data": {
+          "name": "Name",
+          "kwp": "Leistung",
+          "tilt": "Neigung",
+          "azimuth": "Ausrichtung",
+          "inverter_w": "Wechselrichterleistung (leer = wie Modulleistung)",
+          "pv_provider": "Prognose-Anbieter",
+          "add_another": "Weitere Fläche"
+        }
+      },
+      "price": {
+        "title": "Strompreis",
+        "description": "Woher EOS die Bezugspreise bekommt.",
+        "data": {
+          "price_provider": "Quelle"
+        }
+      },
+      "price_tibber": {
+        "title": "Tibber",
+        "description": "Den Zugangs-Token gibt es unter developer.tibber.com. Er wird an EOS übergeben und hier nicht gespeichert. Leer lassen, wenn EOS ihn schon hat.",
+        "data": {
+          "tibber_token": "Zugangs-Token"
+        }
+      },
+      "price_fixed": {
+        "title": "Fester Strompreis",
+        "data": {
+          "fixed_price_ct": "Arbeitspreis brutto"
+        }
+      },
+      "energy": {
+        "title": "Einspeisung, Verbrauch, Wetter",
+        "data": {
+          "feed_in_ct": "Einspeisevergütung",
+          "year_kwh": "Jahresverbrauch Haus",
+          "weather_provider": "Wetterdienst"
+        },
+        "data_description": {
+          "year_kwh": "Ohne Wallbox und Wärmepumpe, wenn diese später eigene Geräte werden."
+        }
+      },
+      "apply": {
+        "title": "Übertragung nach EOS",
+        "description": "EOS hat einen Wert abgelehnt: {detail}\n\nMit „Absenden“ wird es erneut versucht."
+      },
+      "init": {
+        "title": "EOS Cockpit einstellen",
+        "description": "Änderungen gelten erst nach „Speichern und an EOS übertragen“.",
+        "menu_options": {
+          "location": "Standort",
+          "pv": "PV-Anlage",
+          "price": "Strompreis",
+          "energy": "Einspeisung, Verbrauch, Wetter",
+          "battery": "Speicher",
+          "driver": "Steuerung",
+          "apply": "Speichern und an EOS übertragen"
+        }
       }
+    },
+    "error": {
+      "eos_rejected": "EOS hat die Einstellungen nicht angenommen."
     }
   }
 }
