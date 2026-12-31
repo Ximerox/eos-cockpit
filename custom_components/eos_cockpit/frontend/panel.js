@@ -22,6 +22,68 @@ const TEXT = {
     solid: "gemessen", dashed: "Prognose oder Plan", grid_plan: "Netzbezug laut Plan", minimum: "Minimum",
     schedule: "Fahrplan", table: "Werte als Tabelle", time: "Zeit", price: "Preis", load: "Verbrauch",
     mode_col: "Betriebsart", duration: "Dauer", loading: "Daten werden geladen …",
+    s: {
+      none: "– keine –", kept: "gespeichert – leer lassen zum Behalten", remove: "Entfernen", add_plane: "Weitere Fläche",
+      save: "Speichern und an EOS übertragen", saving: "Wird übertragen …", discard: "Verwerfen", unsaved: "Ungespeicherte Änderungen",
+      saved: "Gespeichert", saved_values: "Werte an EOS übertragen", saved_nothing: "Gespeichert. EOS hatte schon alle Werte.",
+      error: "Fehler", missing: "Es fehlt", load_error: "Die Einstellungen konnten nicht geladen werden (nur für Administratoren)",
+      eos_down: "EOS antwortet nicht, gezeigt werden die gespeicherten Werte", plane_incomplete: "Jede PV-Fläche braucht Leistung, Neigung und Ausrichtung.",
+      control_desc: "Ob EOS Cockpit den Plan ausführt und ob dabei wirklich geschaltet wird.",
+      script_note: "Jedes Skript erhält die Variablen mode, power_w (auch power), factor, eos_mode und minutes (auch dauer). Fehlt ein Skript für eine Betriebsart, läuft das Skript für Normalbetrieb.",
+      ov_title: "Übersteuerung", ov_desc: "Eine Betriebsart für eine bestimmte Zeit erzwingen. Der Plan von EOS ruht so lange; danach gilt er wieder.",
+      ov_active: "Übersteuert", ov_stop: "Beenden", ov_start: "Starten", ov_replace: "Ersetzen", ov_power: "Leistung", ov_duration: "Dauer",
+      ov_dry: "Der Trockenlauf ist an: Es wird nur protokolliert, nichts geschaltet.", ov_live: "Die Anlage wird wirklich geschaltet, auch wenn die Steuerung aus ist.",
+      ov_confirm: "Übersteuerung starten? Die Anlage wird wirklich geschaltet.",
+      ov_modes: { normal: "Der Wechselrichter arbeitet selbstständig: Eigenverbrauch, Laden und Entladen nach Bedarf.", charge: "Der Speicher wird mit der angegebenen Leistung aus dem Netz geladen.",
+        hold: "Der Speicher wird nicht entladen. Laden aus PV-Überschuss bleibt möglich.", export: "Der Speicher speist mit der angegebenen Leistung ins Netz ein. Braucht ein Steuermodul, das das kann." },
+      pv_providers: { PVForecastAkkudoktor: "Akkudoktor (ohne Zugang)", PVForecastForecastSolar: "Forecast.Solar (ohne Zugang)", PVForecastImport: "Solcast (eigener Zugang)" },
+      price_providers: { tibber: "Tibber (dynamisch)", fixed: "Fester Preis" },
+      load_sources: { profile: "Standardprofil nach Jahresverbrauch", history: "Aus dem gemessenen Verbrauch" },
+      sec: {
+        conn: ["EOS-Server", "Die Adresse, unter der Home Assistant den EOS-Server erreicht."],
+        location: ["Standort", "Für Wetter, Sonnenstand und PV-Prognose. Vorbelegt aus EOS oder Home Assistant."],
+        pv: ["PV-Anlage", "Jede Dachfläche mit eigener Ausrichtung ist eine Fläche. Die Angaben braucht die PV-Prognose von Akkudoktor und Forecast.Solar; Solcast rechnet mit der Anlage aus deinem Solcast-Konto."],
+        price: ["Strompreis", "Woher die Bezugspreise kommen und was die Einspeisung bringt. Aus dem Unterschied entscheidet EOS, wann sich Laden und Entladen lohnt."],
+        load: ["Verbrauch und Wetter", "Wie der Hausverbrauch vorhergesagt wird und woher das Wetter kommt."],
+        battery: ["Speicher", "Größe, Leistung und Grenzen des Speichers. EOS plant nur innerhalb dieser Grenzen."],
+        inverter: ["Wechselrichter und Netzanschluss", "Was der Wechselrichter leisten kann und was der Netzanschluss hergibt. Grenzen von 0 bedeuten: keine Grenze."],
+        planning: ["Planung", "Wie weit und wie oft EOS plant, und wie lange EOS Cockpit einem Plan vertraut."],
+        meas: ["Messwerte", "Leistungssensoren für Energiefluss und Diagramme. Der Hausverbrauch dient auch der Lastprognose aus dem Verlauf. Alle Felder sind freiwillig."],
+        driver: ["Steuermodul", "Wie EOS Cockpit den Plan an deine Anlage weitergibt."],
+      },
+      f: {
+        eos_url: ["Adresse", "Zum Beispiel http://homeassistant.local:8503"],
+        latitude: ["Breitengrad", ""], longitude: ["Längengrad", ""], timezone: ["Zeitzone", "Zum Beispiel Europe/Berlin."],
+        plane_name: ["Name", ""], plane_kwp: ["Leistung", ""], plane_tilt: ["Neigung", "0° = flach, 90° = senkrecht"],
+        plane_azimuth: ["Ausrichtung", "90° = Ost, 180° = Süd, 270° = West"], plane_inverter_w: ["Wechselrichter", "Leer = wie Modulleistung"],
+        pv_provider: ["Prognose-Anbieter", "Akkudoktor und Forecast.Solar rechnen aus Standort und Flächen. Solcast braucht ein eigenes Konto."],
+        solcast_api_key: ["Solcast API-Schlüssel", "Aus toolkit.solcast.com.au. Wird in Home Assistant gespeichert."],
+        solcast_site_id: ["Solcast Anlagen-ID", "Die Resource ID deiner Anlage. Abruf alle 3 Stunden (8 am Tag, frei sind 10)."],
+        price_provider: ["Quelle", ""], tibber_token: ["Tibber Zugangs-Token", "Aus developer.tibber.com. Geht nur an EOS und wird hier nicht gespeichert."],
+        fixed_price_ct: ["Arbeitspreis brutto", "Mit einem festen Preis hat EOS kaum etwas zu optimieren."],
+        feed_in_ct: ["Einspeisevergütung", "Was du je eingespeister kWh bekommst."],
+        load_source: ["Lastprognose", "Aus dem gemessenen Verbrauch: Stundenmittel der letzten vier Wochen, zur Hälfte vom gleichen Wochentag. Braucht den Sensor „Hausverbrauch“."],
+        year_kwh: ["Jahresverbrauch", "Für das Standardprofil."], weather_provider: ["Wetterdienst", "Alle drei brauchen keinen Zugang."],
+        resource_id: ["Speicher in EOS", "Der Name, unter dem EOS den Speicher führt."],
+        soc_entity: ["Ladestand-Sensor", "In Prozent. Wird jede Minute an EOS gemeldet; ohne ihn plant EOS mit leerem Speicher."],
+        capacity_kwh: ["Nutzbare Kapazität", ""], max_charge_w: ["Maximale Ladeleistung", ""], max_discharge_w: ["Maximale Entladeleistung", ""],
+        charge_efficiency_pct: ["Wirkungsgrad Laden", "Anteil der Energie, der im Speicher ankommt."], discharge_efficiency_pct: ["Wirkungsgrad Entladen", "Anteil der Energie, der wieder herauskommt."],
+        min_soc: ["Minimaler Ladestand", "Darunter entlädt EOS nicht."], max_soc: ["Maximaler Ladestand", "Darüber lädt EOS nicht."],
+        storage_cost_ct: ["Verschleißkosten", "Kosten je kWh, die durch den Speicher geht. EOS verschiebt Energie nur, wenn der Gewinn höher ist. 0 = Verschleiß zählt nicht."],
+        inverter_power_w: ["Nennleistung Wechselrichter", "Was der Wechselrichter höchstens abgeben kann."],
+        ac_charge_power_w: ["Maximale Ladeleistung aus dem Netz", "Wie schnell der Speicher aus dem Netz geladen werden kann."],
+        import_limit_w: ["Bezugsgrenze", "Höchster Netzbezug, zum Beispiel wegen der Hausanschluss-Sicherung. 0 = keine."],
+        export_limit_w: ["Einspeisegrenze", "Höchste Einspeisung, zum Beispiel bei einer Begrenzung durch den Netzbetreiber. 0 = keine."],
+        horizon_hours: ["Planungshorizont", "Wie viele Stunden EOS vorausplant. Üblich sind 24 bis 48."],
+        plan_every_min: ["Neu planen alle", "EOS rechnet in diesem Abstand von selbst neu."],
+        max_plan_age_min: ["Plan gilt höchstens", "Ist der Plan älter, etwa weil EOS ausgefallen ist, geht die Anlage in den Normalbetrieb."],
+        reassert_min: ["Befehl wiederholen nach", "Der aktuelle Befehl wird in diesem Abstand erneut gesendet, falls ihn etwas überschrieben hat."],
+        pv_power_entity: ["PV-Leistung", ""], load_power_entity: ["Hausverbrauch", ""], grid_power_entity: ["Netzleistung", ""], battery_power_entity: ["Speicherleistung", ""],
+        grid_positive_import: ["Netz: positiv bedeutet Bezug", "Ausschalten, wenn dein Sensor Einspeisung positiv zählt."],
+        battery_positive_charging: ["Speicher: positiv bedeutet Laden", "Ausschalten, wenn dein Sensor Entladen positiv zählt."],
+        driver: ["Modul", "„Eigene Skripte“ passt zu jedem Wechselrichter. „Keines“ zeigt nur an."],
+      },
+    },
     tabs: { overview: "Übersicht", forecast: "Prognose", settings: "Einstellungen" },
     timeline: "Was passiert wann?", timeline_price: "Strompreis: blass = günstig", timeline_dear: "kräftig = teuer", row_price: "Netzstrompreis", row_battery: "Speicher",
     control_title: "Steuerung", control_desc: "Aus: EOS Cockpit zeigt den Plan nur an. An: der Plan wird ausgeführt.",
@@ -55,6 +117,68 @@ const TEXT = {
     solid: "measured", dashed: "forecast or plan", grid_plan: "Grid import by plan", minimum: "Minimum",
     schedule: "Schedule", table: "Values as a table", time: "Time", price: "Price", load: "Consumption",
     mode_col: "Mode", duration: "Duration", loading: "Loading data …",
+    s: {
+      none: "– none –", kept: "stored – leave empty to keep", remove: "Remove", add_plane: "Another plane",
+      save: "Save and send to EOS", saving: "Sending …", discard: "Discard", unsaved: "Unsaved changes",
+      saved: "Saved", saved_values: "values sent to EOS", saved_nothing: "Saved. EOS already had all values.",
+      error: "Error", missing: "Missing", load_error: "The settings could not be loaded (administrators only)",
+      eos_down: "EOS does not answer, the stored values are shown", plane_incomplete: "Every PV plane needs power, tilt and azimuth.",
+      control_desc: "Whether EOS Cockpit carries out the plan and whether it really switches.",
+      script_note: "Every script gets the variables mode, power_w (also power), factor, eos_mode and minutes (also dauer). Without a script for a mode, the script for normal operation runs.",
+      ov_title: "Override", ov_desc: "Force a mode for a set time. The plan of EOS rests meanwhile and applies again afterwards.",
+      ov_active: "Overridden", ov_stop: "End", ov_start: "Start", ov_replace: "Replace", ov_power: "Power", ov_duration: "Duration",
+      ov_dry: "The dry run is on: it is only logged, nothing is switched.", ov_live: "The system is really switched, even when control is off.",
+      ov_confirm: "Start the override? The system is really switched.",
+      ov_modes: { normal: "The inverter works on its own: self consumption, charging and discharging as needed.", charge: "The battery is charged from the grid with the given power.",
+        hold: "The battery is not discharged. Charging from PV surplus stays possible.", export: "The battery feeds the grid with the given power. Needs a control module that can do it." },
+      pv_providers: { PVForecastAkkudoktor: "Akkudoktor (no account)", PVForecastForecastSolar: "Forecast.Solar (no account)", PVForecastImport: "Solcast (own account)" },
+      price_providers: { tibber: "Tibber (dynamic)", fixed: "Fixed price" },
+      load_sources: { profile: "Standard profile by yearly consumption", history: "From measured consumption" },
+      sec: {
+        conn: ["EOS server", "The address at which Home Assistant reaches the EOS server."],
+        location: ["Location", "For weather, sun position and PV forecast. Prefilled from EOS or Home Assistant."],
+        pv: ["PV system", "Every roof side with its own orientation is a plane. Akkudoktor and Forecast.Solar need these values; Solcast uses the site of your Solcast account."],
+        price: ["Electricity price", "Where import prices come from and what feed-in pays. From the difference EOS decides when charging and discharging pay off."],
+        load: ["Consumption and weather", "How the consumption of the house is forecast and where the weather comes from."],
+        battery: ["Battery", "Size, power and limits of the battery. EOS plans only within these limits."],
+        inverter: ["Inverter and grid connection", "What the inverter can deliver and what the grid connection allows. A limit of 0 means no limit."],
+        planning: ["Planning", "How far and how often EOS plans, and how long EOS Cockpit trusts a plan."],
+        meas: ["Measurements", "Power sensors for the energy flow and the charts. House consumption also feeds the load forecast from history. All fields are optional."],
+        driver: ["Control module", "How EOS Cockpit hands the plan to your system."],
+      },
+      f: {
+        eos_url: ["Address", "For example http://homeassistant.local:8503"],
+        latitude: ["Latitude", ""], longitude: ["Longitude", ""], timezone: ["Time zone", "For example Europe/Berlin."],
+        plane_name: ["Name", ""], plane_kwp: ["Power", ""], plane_tilt: ["Tilt", "0° = flat, 90° = vertical"],
+        plane_azimuth: ["Azimuth", "90° = east, 180° = south, 270° = west"], plane_inverter_w: ["Inverter", "Empty = as module power"],
+        pv_provider: ["Forecast provider", "Akkudoktor and Forecast.Solar calculate from location and planes. Solcast needs an own account."],
+        solcast_api_key: ["Solcast API key", "From toolkit.solcast.com.au. Stored in Home Assistant."],
+        solcast_site_id: ["Solcast site id", "The resource id of your site. Fetched every 3 hours (8 a day, 10 are free)."],
+        price_provider: ["Source", ""], tibber_token: ["Tibber access token", "From developer.tibber.com. Goes to EOS only and is not stored here."],
+        fixed_price_ct: ["Energy price gross", "With a fixed price EOS has little to optimise."],
+        feed_in_ct: ["Feed-in tariff", "What you get per kWh fed in."],
+        load_source: ["Load forecast", "From measured consumption: hourly mean of the last four weeks, half of it from the same weekday. Needs the sensor “House consumption”."],
+        year_kwh: ["Yearly consumption", "For the standard profile."], weather_provider: ["Weather service", "None of the three needs an account."],
+        resource_id: ["Battery in EOS", "The name under which EOS knows the battery."],
+        soc_entity: ["State of charge sensor", "In percent. Sent to EOS every minute; without it EOS plans with an empty battery."],
+        capacity_kwh: ["Usable capacity", ""], max_charge_w: ["Maximum charge power", ""], max_discharge_w: ["Maximum discharge power", ""],
+        charge_efficiency_pct: ["Charge efficiency", "Share of the energy that arrives in the battery."], discharge_efficiency_pct: ["Discharge efficiency", "Share of the energy that comes out again."],
+        min_soc: ["Minimum state of charge", "EOS does not discharge below it."], max_soc: ["Maximum state of charge", "EOS does not charge above it."],
+        storage_cost_ct: ["Wear cost", "Cost per kWh that passes through the battery. EOS moves energy only when the gain is higher. 0 = wear does not count."],
+        inverter_power_w: ["Inverter rated power", "The most the inverter can deliver."],
+        ac_charge_power_w: ["Maximum charge power from the grid", "How fast the battery can be charged from the grid."],
+        import_limit_w: ["Import limit", "Highest grid import, for example because of the main fuse. 0 = none."],
+        export_limit_w: ["Export limit", "Highest feed-in, for example when the grid operator limits it. 0 = none."],
+        horizon_hours: ["Planning horizon", "How many hours EOS plans ahead. 24 to 48 is usual."],
+        plan_every_min: ["Plan again every", "EOS recalculates on its own at this interval."],
+        max_plan_age_min: ["Plan is valid for at most", "When the plan is older, for example because EOS is down, the system goes to normal operation."],
+        reassert_min: ["Repeat the command after", "The current command is sent again at this interval, in case something overwrote it."],
+        pv_power_entity: ["PV power", ""], load_power_entity: ["House consumption", ""], grid_power_entity: ["Grid power", ""], battery_power_entity: ["Battery power", ""],
+        grid_positive_import: ["Grid: positive means import", "Turn off when your sensor counts feed-in as positive."],
+        battery_positive_charging: ["Battery: positive means charging", "Turn off when your sensor counts discharging as positive."],
+        driver: ["Module", "“Own scripts” fits every inverter. “None” only displays."],
+      },
+    },
     tabs: { overview: "Overview", forecast: "Forecast", settings: "Settings" },
     timeline: "What happens when?", timeline_price: "Price: pale = cheap", timeline_dear: "strong = expensive", row_price: "Grid price", row_battery: "Battery",
     control_title: "Control", control_desc: "Off: EOS Cockpit only shows the plan. On: the plan is carried out.",
@@ -71,6 +195,7 @@ const TEXT = {
 };
 
 const HOUR = 3600e3;
+const esc = (value) => String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const MODES = ["normal", "charge", "hold", "export"];
 
 const STYLE = `
@@ -115,6 +240,29 @@ button.sw[aria-pressed="true"] { background:var(--primary-color,#257de0); border
 button.cta { flex:none; white-space:nowrap; font:inherit; font-size:14px; font-weight:500; height:36px; padding:0 16px; border-radius:18px; border:0; cursor:pointer;
   background:var(--primary-color,#257de0); color:var(--text-primary-color,#fff); }
 .two { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; align-items:start; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:16px 20px; margin-top:12px; align-items:start; }
+section.card .desc, .two .card .desc { font-size:13px; max-width:80ch; line-height:1.4; }
+.fld { display:grid; gap:6px; font-size:13px; align-content:start; } .fld .lab { font-weight:600; color:var(--ink); }
+.fld small { color:var(--ink2); font-size:12px; line-height:1.35; } .wide { grid-column:1/-1; }
+.fld input, .fld select { font:inherit; font-size:14px; color:var(--ink); background:var(--primary-background-color); border:1px solid var(--line);
+  border-radius:8px; height:38px; padding:0 10px; width:100%; box-sizing:border-box; }
+.fld input:focus-visible, .fld select:focus-visible, button:focus-visible { outline:2px solid var(--primary-color,#257de0); outline-offset:1px; }
+.fld input[type=number] { -moz-appearance:textfield; appearance:textfield; } .fld input::-webkit-inner-spin-button { -webkit-appearance:none; }
+.inp { position:relative; display:block; } .inp em { position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--ink2); font-style:normal; font-size:12.5px; pointer-events:none; }
+.inp input { padding-right:58px; }
+.fld.inline { grid-template-columns:1fr auto; align-items:center; column-gap:12px; } .fld.inline small { grid-column:1/-1; }
+.plane { grid-column:1/-1; display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px 16px; padding:14px; border:1px solid var(--line); border-radius:12px; align-items:start; }
+.plane button { align-self:end; margin-bottom:1px; }
+button.ghost { font:inherit; font-size:13.5px; font-weight:500; height:36px; padding:0 14px; border-radius:18px; border:1px solid var(--line); background:none; color:var(--ink); cursor:pointer; white-space:nowrap; }
+button.ghost:hover { border-color:var(--ink2); } button[disabled] { opacity:.5; cursor:default; }
+button.ghost.wide { justify-self:start; }
+.note { font-size:12.5px; color:var(--ink2); margin:10px 0 0; line-height:1.4; max-width:80ch; } .note.crit { color:var(--crit); }
+.savebar { position:sticky; bottom:12px; display:flex; gap:12px; align-items:center; justify-content:flex-end; flex-wrap:wrap; padding:12px 16px;
+  background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.25); z-index:2; }
+.seg { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+.seg button { font:inherit; font-size:13.5px; height:34px; padding:0 12px; border-radius:17px; border:1px solid var(--line); background:none; color:var(--ink); cursor:pointer; display:inline-flex; align-items:center; }
+.seg button[aria-pressed="true"] { border-color:var(--primary-color,#257de0); box-shadow:inset 0 0 0 1px var(--primary-color,#257de0); font-weight:600; }
+.ovform .rowline { border-bottom:0; padding-bottom:0; }
 .top { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr); gap:16px; }
 .left { display:grid; gap:16px; align-content:start; min-width:0; }
 .hero .label, .tile .label, .card h2 { font-size:13px; font-weight:500; color:var(--ink2); margin:0; }
@@ -391,7 +539,7 @@ class EosCockpitPanel extends HTMLElement {
   _hero(x) {
     const d = this._data, t = this.t, c = d.command;
     if (!c) return `<div class="card hero"><p class="label">${t.now}</p><div class="value">–</div></div>`;
-    const until = c.until && c.next_mode ? `${t.until} ${this._clock(+new Date(c.until))}${c.next_mode ? `, ${t.then} ${t.mode[c.next_mode]}` : ""}` : t.open_end;
+    const until = c.reason === "override" ? `${t.s.ov_active} ${t.until} ${this._clock(+new Date(c.until))}` : c.until && c.next_mode ? `${t.until} ${this._clock(+new Date(c.until))}${c.next_mode ? `, ${t.then} ${t.mode[c.next_mode]}` : ""}` : t.open_end;
     const target = c.power_w != null && c.mode !== "hold" ? ` · ${t.target} ${this._power(c.power_w)}` : "";
     const action = d.last_action && d.last_action !== "none" ? `<div class="sub">${t.last_action}: ${d.last_action}${d.last_action_at ? ` (${this._clock(+new Date(d.last_action_at))})` : ""}</div>` : "";
     return `<div class="card hero"><p class="label">${t.now}</p>
@@ -643,28 +791,208 @@ class EosCockpitPanel extends HTMLElement {
       <div class="rowline"><div><b>${t.effect_now}</b></div><span class="pill"><i class="dot ${tone}"></i>${effect}</span></div>`;
   }
 
-  _settings() {
-    const d = this._data, t = this.t, src = d.sources || {}, b = d.battery;
-    const pvName = { PVForecastAkkudoktor: "Akkudoktor", PVForecastForecastSolar: "Forecast.Solar", PVForecastImport: "Solcast" }[src.pv] || src.pv || "–";
-    let pvNote = "";
-    if (src.solcast) {
-      const today = new Date(); const key = (offset) => { const day = new Date(today); day.setDate(day.getDate() + offset); return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`; };
-      const days = src.solcast.days || {};
-      pvNote = src.solcast.error ? t.status["solcast_" + src.solcast.error] || src.solcast.error
-        : `${src.solcast.fetched ? `${t.fetched} ${this._clock(+new Date(src.solcast.fetched))}` : ""}${days[key(1)] != null ? ` · ${t.tomorrow} ${this._num(days[key(1)], 1)} kWh` : ""}`;
+  /* ---------- settings tab ---------- */
+  async _loadSettings(keepMessage) {
+    this._setLoading = true;
+    try {
+      try { await this._hass.loadBackendTranslation?.("options", "eos_cockpit"); } catch (error) { /* labels fall back to keys */ }
+      const s = await this._hass.callWS({ type: "eos_cockpit/settings" });
+      const f = JSON.parse(JSON.stringify(s.values));
+      f.planes = f.planes && f.planes.length ? f.planes : [{ name: "PV 1", tilt: 30, azimuth: 180 }];
+      f.driver = f.driver || "none";
+      f.driver_options = { ...(f.driver_options || {}) };
+      for (const key of ["grid_positive_import", "battery_positive_charging"]) if (f[key] == null) f[key] = true;
+      for (const [key, fallback] of [["max_plan_age_min", 30], ["reassert_min", 15], ["price_provider", "tibber"],
+        ["load_source", "profile"], ["weather_provider", "ClearOutside"], ["pv_provider", "PVForecastAkkudoktor"]]) if (f[key] == null) f[key] = fallback;
+      this._set = s; this._form = f; this._setError = null; this._dirty = false;
+    } catch (error) { this._setError = (error && error.message) || String(error); }
+    this._setLoading = false;
+    if (!keepMessage) this._setMsg = null;
+    this._renderSettings();
+  }
+
+  _renderSettings() {
+    const box = this.shadowRoot.getElementById("settings-form");
+    if (box) box.innerHTML = this._formHtml();
+  }
+
+  _entityOptions(value, domain, deviceClass) {
+    const domains = [].concat(domain || []);
+    const rows = Object.entries(this._hass.states)
+      .filter(([id, st]) => (!domains.length || domains.includes(id.split(".")[0])) && (!deviceClass || st.attributes.device_class === deviceClass))
+      .map(([id, st]) => [id, `${st.attributes.friendly_name || id} (${id})`]).sort((a, b) => a[1].localeCompare(b[1]));
+    if (value && !rows.some(([id]) => id === value)) rows.unshift([value, value]);
+    return `<option value="">${this.t.s.none}</option>` + rows.map(([id, name]) => `<option value="${esc(id)}" ${id === value ? "selected" : ""}>${esc(name)}</option>`).join("");
+  }
+
+  _field(key, kind, o = {}) {
+    const t = this.t.s, [label, help] = o.text || t.f[key] || [key, ""];
+    const value = o.value !== undefined ? o.value : this._form[key];
+    const attr = o.attr || `data-key="${key}"`;
+    let input;
+    if (kind === "number") input = `<span class="inp"><input type="number" ${attr} value="${value ?? ""}" step="${o.step ?? "any"}"${o.min != null ? ` min="${o.min}"` : ""}${o.max != null ? ` max="${o.max}"` : ""} inputmode="decimal">${o.unit ? `<em>${o.unit}</em>` : ""}</span>`;
+    else if (kind === "select") input = `<select ${attr}${o.rerender ? " data-rerender" : ""}>${o.options.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(value ?? "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+    else if (kind === "entity") input = `<select ${attr}>${this._entityOptions(value, o.domain, o.device_class)}</select>`;
+    else if (kind === "bool") input = `<button class="sw" type="button" ${attr} data-bool aria-pressed="${!!value}" aria-label="${esc(label)}"></button>`;
+    else if (kind === "secret") input = `<input type="password" ${attr} value="" autocomplete="new-password" placeholder="${o.has ? esc(t.kept) : ""}">`;
+    else input = `<input type="text" ${attr} value="${esc(value ?? "")}">`;
+    return `<label class="fld${kind === "bool" ? " inline" : ""}${o.wide ? " wide" : ""}"><span class="lab">${label}</span>${input}${help ? `<small>${help}</small>` : ""}</label>`;
+  }
+
+  _driverField(field) {
+    const name = field.name, sel = field.selector || {}, value = this._form.driver_options[name] ?? field.default ?? "";
+    const label = this._hass.localize?.(`component.eos_cockpit.options.step.driver_options.data.${name}`) || name;
+    const o = { text: [label + (field.required ? " *" : ""), ""], value, attr: `data-dkey="${name}"` };
+    if (sel.entity) return this._field(name, "entity", { ...o, domain: sel.entity.domain });
+    if (sel.number) return this._field(name, "number", { ...o, min: sel.number.min, max: sel.number.max, step: sel.number.step, unit: sel.number.unit_of_measurement });
+    if (sel.boolean) return this._field(name, "bool", o);
+    return this._field(name, "text", o);
+  }
+
+  _formHtml() {
+    const t = this.t.s, f = this._form, s = this._set;
+    if (this._setError) return `<div class="card empty">${t.load_error}: ${esc(this._setError)}</div>`;
+    if (!f) return `<div class="card empty">${this.t.loading}</div>`;
+    const sec = (id, body, note) => `<section class="card"><div class="head"><div><h2>${t.sec[id][0]}</h2><p class="desc">${t.sec[id][1]}</p></div></div>${note || ""}<div class="grid">${body}</div></section>`;
+    const F = (key, kind, o) => this._field(key, kind, o);
+    const planes = f.planes.map((p, i) => `<div class="plane">${["name", "kwp", "tilt", "azimuth", "inverter_w"].map((k) =>
+      this._field("plane_" + k, k === "name" ? "text" : "number", { value: p[k], attr: `data-plane="${i}" data-field="${k}"`,
+        unit: { kwp: "kWp", tilt: "°", azimuth: "°", inverter_w: "W" }[k], min: 0 })).join("")}
+      ${f.planes.length > 1 ? `<button class="ghost" type="button" data-act="del-plane" data-i="${i}">${t.remove}</button>` : ""}</div>`).join("");
+    const opt = (obj) => Object.entries(obj);
+    const battery = s.batteries.length ? F("resource_id", "select", { options: [...new Set([...s.batteries, f.resource_id].filter(Boolean))].map((id) => [id, id]) }) : F("resource_id", "text");
+    const forms = s.driver_forms || {};
+    const html = [
+      sec("conn", F("eos_url", "text", { wide: true }), s.eos_error ? `<p class="note crit">${t.eos_down}: ${esc(s.eos_error)}</p>` : ""),
+      sec("location", F("latitude", "number", { min: -90, max: 90, unit: "°" }) + F("longitude", "number", { min: -180, max: 180, unit: "°" }) + F("timezone", "text")),
+      sec("pv", `${planes}<button class="ghost wide" type="button" data-act="add-plane">+ ${t.add_plane}</button>`
+        + F("pv_provider", "select", { options: opt(t.pv_providers), rerender: true })
+        + (f.pv_provider === "PVForecastImport" ? F("solcast_api_key", "secret", { has: s.has.solcast_api_key }) + F("solcast_site_id", "text") : "")),
+      sec("price", F("price_provider", "select", { options: opt(t.price_providers), rerender: true })
+        + (f.price_provider === "fixed" ? F("fixed_price_ct", "number", { min: 0, unit: "ct/kWh" }) : F("tibber_token", "secret", { has: s.has.tibber_token }))
+        + F("feed_in_ct", "number", { min: 0, unit: "ct/kWh" })),
+      sec("load", F("load_source", "select", { options: opt(t.load_sources) }) + F("year_kwh", "number", { min: 100, unit: "kWh" })
+        + F("weather_provider", "select", { options: ["ClearOutside", "BrightSky", "OpenMeteo"].map((n) => [n, n]) })),
+      sec("battery", battery + F("soc_entity", "entity", { domain: "sensor", device_class: "battery" })
+        + F("capacity_kwh", "number", { min: 0.1, unit: "kWh" }) + F("max_charge_w", "number", { min: 0, step: 100, unit: "W" })
+        + F("max_discharge_w", "number", { min: 0, step: 100, unit: "W" }) + F("charge_efficiency_pct", "number", { min: 50, max: 100, step: 0.1, unit: "%" })
+        + F("discharge_efficiency_pct", "number", { min: 50, max: 100, step: 0.1, unit: "%" }) + F("min_soc", "number", { min: 0, max: 100, step: 1, unit: "%" })
+        + F("max_soc", "number", { min: 0, max: 100, step: 1, unit: "%" }) + F("storage_cost_ct", "number", { min: 0, unit: "ct/kWh" })),
+      sec("inverter", F("inverter_power_w", "number", { min: 0, step: 100, unit: "W" }) + F("ac_charge_power_w", "number", { min: 0, step: 100, unit: "W" })
+        + F("import_limit_w", "number", { min: 0, step: 100, unit: "W" }) + F("export_limit_w", "number", { min: 0, step: 100, unit: "W" })),
+      sec("planning", F("horizon_hours", "number", { min: 6, max: 72, step: 1, unit: "h" }) + F("plan_every_min", "number", { min: 1, max: 60, step: 1, unit: "min" })
+        + F("max_plan_age_min", "number", { min: 5, max: 240, step: 5, unit: "min" }) + F("reassert_min", "number", { min: 5, max: 240, step: 5, unit: "min" })),
+      sec("meas", ["pv_power_entity", "load_power_entity", "grid_power_entity", "battery_power_entity"].map((k) => F(k, "entity", { domain: "sensor", device_class: "power" })).join("")
+        + F("grid_positive_import", "bool") + F("battery_positive_charging", "bool")),
+      sec("driver", F("driver", "select", { options: Object.keys(forms).map((n) => [n, this.t.drivers[n] || n]), rerender: true, wide: true })
+        + (forms[f.driver] || []).map((field) => this._driverField(field)).join(""), f.driver === "script" ? `<p class="note">${t.script_note}</p>` : ""),
+    ].join("");
+    const msg = this._setMsg ? `<span class="pill"><i class="dot ${this._setMsg[0]}"></i>${esc(this._setMsg[1])}</span>` : this._dirty ? `<span class="pill muted">${t.unsaved}</span>` : "";
+    return `${html}<div class="savebar">${msg}<button class="ghost" type="button" data-act="discard"${this._saving ? " disabled" : ""}>${t.discard}</button>
+      <button class="cta" type="button" data-act="save"${this._saving ? " disabled" : ""}>${this._saving ? t.saving : t.save}</button></div>`;
+  }
+
+  _formInput(event, changed) {
+    const el = event.target;
+    if (!el || !el.closest) return;
+    if (el.dataset.ov) { this._ov[el.dataset.ov] = el.value === "" ? null : parseFloat(el.value); return; }
+    if (!this._form || !el.closest("#settings-form") || el.hasAttribute("data-bool")) return;
+    const value = el.type === "number" ? (el.value === "" ? null : parseFloat(el.value)) : el.value;
+    if (el.dataset.key) this._form[el.dataset.key] = value;
+    else if (el.dataset.plane) this._form.planes[+el.dataset.plane][el.dataset.field] = value;
+    else if (el.dataset.dkey) this._form.driver_options[el.dataset.dkey] = value;
+    else return;
+    const wasDirty = this._dirty;
+    this._dirty = true;
+    if (changed && el.dataset.key === "driver") this._form.driver_options = {};
+    if ((changed && el.hasAttribute("data-rerender")) || (!wasDirty && changed)) this._renderSettings();
+  }
+
+  _act(el) {
+    const act = el.dataset.act, f = this._form;
+    if (act === "add-plane") f.planes.push({ name: `PV ${f.planes.length + 1}`, tilt: 30, azimuth: 180 });
+    else if (act === "del-plane") f.planes.splice(+el.dataset.i, 1);
+    else if (act === "discard") return this._loadSettings();
+    else if (act === "save") return this._save();
+    else if (act === "ov-mode") { this._ov.mode = el.dataset.mode; return this._renderOverride(true); }
+    else if (act === "ov-start") return this._override(true);
+    else if (act === "ov-stop") return this._override(false);
+    else return;
+    this._dirty = true;
+    this._renderSettings();
+  }
+
+  async _save() {
+    const t = this.t.s, f = this._form;
+    const bad = f.planes.find((p) => [p.kwp, p.tilt, p.azimuth].some((n) => n == null || Number.isNaN(n)));
+    if (bad) { this._setMsg = ["crit", t.plane_incomplete]; return this._renderSettings(); }
+    const options = {};
+    for (const field of (this._set.driver_forms || {})[f.driver] || []) {
+      const value = f.driver_options[field.name] ?? field.default;
+      if (value != null && value !== "") options[field.name] = value;
     }
-    const loadNote = src.load === "history" && d.load_info ? `${this._num(d.load_info.hours)} ${t.hours_history} · ${t.today} ${this._num(d.load_info.kwh_per_day, 1)} kWh` : "";
-    const row = (name, value, note) => `<div class="rowline"><b>${name}</b><div class="val">${value}${note ? `<small>${note}</small>` : ""}</div></div>`;
+    this._saving = true; this._setMsg = null; this._renderSettings();
+    try {
+      const result = await this._hass.callWS({ type: "eos_cockpit/save", values: { ...f, driver_options: options } });
+      this._setMsg = ["good", result.written.length ? `${t.saved}: ${result.written.length} ${t.saved_values}` : t.saved_nothing];
+      this._saving = false;
+      setTimeout(() => { this._loadSettings(true); this._load(); }, 3000);  // the entry reloads after a save
+    } catch (error) {
+      const text = error && error.code === "missing" ? `${t.missing}: ${String(error.message).split(",").map((k) => (t.f[k] || [k])[0]).join(", ")}` : `${t.error}: ${(error && error.message) || error}`;
+      this._setMsg = ["crit", text]; this._saving = false;
+    }
+    this._renderSettings();
+  }
+
+  /* ---------- override: force a mode for a while ---------- */
+  _overrideHtml() {
+    const t = this.t.s, d = this._data, o = d.override;
+    const ov = this._ov || (this._ov = { mode: "charge", power: d.battery.max_charge_w || 3000, minutes: 60 });
+    const active = o && o.mode && +new Date(o.until) > Date.now();
+    const dry = d.entities.dry_run ? this._hass.states[d.entities.dry_run]?.state === "on" : d.dry_run;
+    const state = active
+      ? `<div class="rowline"><span class="pill"><i class="dot warn"></i>${t.ov_active}: ${this.t.mode[o.mode]}${o.power_w != null && (o.mode === "charge" || o.mode === "export") ? ` · ${this._power(o.power_w)}` : ""} · ${this.t.until} ${this._clock(+new Date(o.until))}</span>
+          <button class="ghost" type="button" data-act="ov-stop">${t.ov_stop}</button></div>` : "";
+    const needsPower = ov.mode === "charge" || ov.mode === "export";
+    const durations = [15, 30, 60, 120, 180, 240, 360, 480, 720];
+    const label = (m) => m < 60 ? `${m} min` : `${m / 60} h`;
+    return `${state}<div class="ovform">
+      <div class="seg" role="group" aria-label="${this.t.mode_col}">${MODES.map((m) => `<button type="button" data-act="ov-mode" data-mode="${m}" aria-pressed="${m === ov.mode}"><i class="swatch" style="background:var(--m-${m})"></i>${this.t.mode[m]}</button>`).join("")}</div>
+      <p class="note">${t.ov_modes[ov.mode]}</p>
+      <div class="grid">
+        ${needsPower ? `<label class="fld"><span class="lab">${t.ov_power}</span><span class="inp"><input type="number" data-ov="power" value="${ov.power ?? ""}" min="0" step="100" inputmode="decimal"><em>W</em></span></label>` : ""}
+        <label class="fld"><span class="lab">${t.ov_duration}</span><select data-ov="minutes">${durations.map((m) => `<option value="${m}" ${m === ov.minutes ? "selected" : ""}>${label(m)}</option>`).join("")}</select></label>
+      </div>
+      <div class="rowline"><p>${dry ? t.ov_dry : t.ov_live}</p><button class="cta" type="button" data-act="ov-start">${active ? t.ov_replace : t.ov_start}</button></div></div>`;
+  }
+
+  _renderOverride(force) {
+    const root = this.shadowRoot, box = root.getElementById("override");
+    if (box && (force || !box.contains(root.activeElement))) box.innerHTML = this._overrideHtml();
+  }
+
+  async _override(start) {
+    const t = this.t.s, d = this._data, ov = this._ov;
+    const dry = d.entities.dry_run ? this._hass.states[d.entities.dry_run]?.state === "on" : d.dry_run;
+    if (start && !dry && !confirm(t.ov_confirm)) return;
+    const msg = { type: "eos_cockpit/override" };
+    if (start) {
+      msg.mode = ov.mode; msg.minutes = ov.minutes || 60;
+      if ((ov.mode === "charge" || ov.mode === "export") && ov.power != null) msg.power_w = ov.power;
+    }
+    try { const result = await this._hass.callWS(msg); this._data.override = result.override; }
+    catch (error) { alert(`${t.error}: ${(error && error.message) || error}`); }
+    this._renderOverride(true);
+    setTimeout(() => this._load(), 1500);
+  }
+
+  _settings() {
+    const t = this.t;
+    if (!this._set && !this._setLoading && !this._setError) this._loadSettings();
     return `<div class="two">
-      <div class="card"><div class="head"><h2>${t.control_title}</h2></div><div class="rows" id="controls">${this._controls()}</div></div>
-      <div class="card"><div class="head"><h2>${t.sources}</h2></div><div class="rows">
-        ${row(t.src_pv, pvName, pvNote)}
-        ${row(t.src_load, src.load === "history" ? t.load_history : t.load_profile, loadNote)}
-        ${row(t.src_battery, `${this._num(b.capacity_kwh, 1)} kWh`, `${this._num(b.min_soc)}–${this._num(b.max_soc)} % · ${this._power(b.max_charge_w)} / ${this._power(b.max_discharge_w)}`)}
-        ${row(t.src_driver, t.drivers[d.driver] || d.driver || "–")}
-        ${row(t.src_eos, src.eos_url || "–")}
-        <div class="rowline"><p>${t.config_hint}</p><button class="cta" data-nav="/config/integrations/integration/eos_cockpit">${t.open_config}</button></div>
-      </div></div></div>`;
+      <div class="card"><div class="head"><div><h2>${t.control_title}</h2><p class="desc">${t.s.control_desc}</p></div></div><div class="rows" id="controls">${this._controls()}</div></div>
+      <div class="card"><div class="head"><div><h2>${t.s.ov_title}</h2><p class="desc">${t.s.ov_desc}</p></div></div><div id="override">${this._overrideHtml()}</div></div>
+    </div><div id="settings-form" class="stack">${this._formHtml()}</div>`;
   }
 
   _render() {
@@ -683,6 +1011,10 @@ class EosCockpitPanel extends HTMLElement {
     this._charts = {};
     const x = this._derive(), v = this._liveValues();
     const tab = this._tab || "overview";
+    if (tab === "settings" && root.getElementById("settings-form")) {  // keep the form the user is typing in
+      this._liveKey = ""; this._live(); this._renderOverride();
+      return;
+    }
     let body;
     if (tab === "forecast") body = `${this._chartsHtml(x)}${this._bottom(x).table}`;
     else if (tab === "settings") body = this._settings();
@@ -711,7 +1043,18 @@ class EosCockpitPanel extends HTMLElement {
         if (tab) { this._tab = tab.dataset.tab; this._render(); }
         const nav = event.target.closest("[data-nav]");
         if (nav) { history.pushState(null, "", nav.dataset.nav); window.dispatchEvent(new CustomEvent("location-changed")); }
+        const flag = event.target.closest("[data-bool]");
+        if (flag && this._form) {
+          event.preventDefault();
+          const on = flag.getAttribute("aria-pressed") !== "true";
+          if (flag.dataset.key) this._form[flag.dataset.key] = on; else this._form.driver_options[flag.dataset.dkey] = on;
+          flag.setAttribute("aria-pressed", on); this._dirty = true;
+        }
+        const act = event.target.closest("[data-act]");
+        if (act && !act.disabled) this._act(act);
       });
+      root.addEventListener("input", (event) => this._formInput(event, false));
+      root.addEventListener("change", (event) => this._formInput(event, true));
       root.addEventListener("pointermove", (event) => this._hover(event));
       this.addEventListener("mouseleave", () => this._hover(null));
     }

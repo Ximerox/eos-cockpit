@@ -70,6 +70,27 @@ def test_more_planes_and_token():
     assert "elecprice/provider" not in d
 
 
+def test_inverter_grid_and_planning():
+    config = json.loads(json.dumps(CONFIG))
+    config["devices"]["inverters"]["inverter1"].update(battery_id="battery1", profile_adjustment={
+        "nominal_power_w": 16000.0, "max_ac_charge_power_w": 12000.0})
+    config["devices"]["grid_connection"] = {"import_limit_w": None, "export_limit_w": 9000.0}
+    config.update(optimization={"horizon_hours": 26}, ems={"interval": 300.0, "mode": "OPTIMIZATION"},
+                  general={**config["general"], "timezone": "Europe/Berlin", "timezone_override": "Europe/Berlin"})
+    read = ec.read_values(config)
+    assert read["inverter_power_w"] == 16000.0 and read["import_limit_w"] == 0 and read["export_limit_w"] == 9000.0, read
+    assert read["horizon_hours"] == 26 and read["plan_every_min"] == 5.0 and read["timezone"] == "Europe/Berlin", read
+    assert ec.plan_writes(read, config) == [], ec.plan_writes(read, config)
+    d = dict(ec.plan_writes({**read, "inverter_power_w": 15000, "ac_charge_power_w": 11000, "import_limit_w": 14000,
+                             "export_limit_w": 0, "horizon_hours": 24, "plan_every_min": 10, "storage_cost_ct": 2.5,
+                             "timezone": "Europe/Vienna"}, config))
+    assert d == {"devices/inverters/inverter1/profile_adjustment/nominal_power_w": 15000.0,
+                 "devices/inverters/inverter1/profile_adjustment/max_ac_charge_power_w": 11000.0,
+                 "devices/grid_connection/import_limit_w": 14000.0, "devices/grid_connection/export_limit_w": None,
+                 "optimization/horizon_hours": 24, "ems/interval": 600.0, "general/timezone_override": "Europe/Vienna",
+                 "devices/batteries/battery1/levelized_cost_of_storage_amt_kwh": 0.025}, d
+
+
 def test_new_system():
     values = {"latitude": 1.0, "longitude": 2.0, "planes": [{"kwp": 5, "tilt": 30, "azimuth": 180}],
               "pv_provider": "PVForecastAkkudoktor", "price_provider": "fixed", "fixed_price_ct": 30, "feed_in_ct": 7,

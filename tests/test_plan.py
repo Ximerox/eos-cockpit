@@ -76,6 +76,15 @@ def live(url):
     print("modes", sorted({r["mode"] for r in rows}))
 
 
+def test_forced():
+    until = T0 + timedelta(hours=1)
+    c = plan.forced("charge", 3000, 11000, until)
+    assert (c.mode, c.power_w, c.reason, c.until) == ("charge", 3000.0, "override", until) and c.factor == 0.273, c
+    assert plan.forced("charge", 50000, 11000, until).power_w == 11000  # never above the limit
+    assert plan.forced("charge", None, 11000, until).power_w == 11000  # no power given: the maximum
+    assert plan.forced("hold", 3000, 11000, until).power_w is None and plan.forced("normal", None, 11000, until).factor == 1.0
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):

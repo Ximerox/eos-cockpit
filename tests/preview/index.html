@@ -13,8 +13,16 @@
   const st = (state, unit) => ({ state: String(state), attributes: { unit_of_measurement: unit } });
   const hass = { language: location.search.includes("en") ? "en" : "de", themes: { darkMode: dark },
     states: { "sensor.soc": st(mock.soc, "%"), "sensor.pv": st(0, "W"), "sensor.load": st(742, "W"), "sensor.grid": st(-12, "W"),
-      "sensor.bat": st(-730, "W"), "switch.control": st("on"), "switch.dry": st("on") },
-    callWS: async (msg) => msg.type === "eos_cockpit/data" ? mock.data : msg.type.startsWith("recorder") ? mock.stats : {},
+      "sensor.bat": st(-730, "W"), "switch.control": st("on"), "switch.dry": st("on"),
+      "script.eos_normalbetrieb": { state: "off", attributes: { friendly_name: "EOS Normalbetrieb" } }, "script.eos_netzladen": { state: "off", attributes: { friendly_name: "EOS Netzladen" } },
+      "sensor.house_power": { state: "742", attributes: { friendly_name: "Hausverbrauch", device_class: "power" } }, "sensor.akku_soc": { state: "47", attributes: { friendly_name: "Akku Ladestand", device_class: "battery" } } },
+    callWS: async (msg) => {
+      if (msg.type === "eos_cockpit/data") return mock.data;
+      if (msg.type === "eos_cockpit/settings") return mock.settings;
+      if (msg.type === "eos_cockpit/save") { console.log("save", JSON.stringify(msg.values)); return { written: ["a/b", "c/d"] }; }
+      if (msg.type === "eos_cockpit/override") { const o = msg.mode ? { mode: msg.mode, power_w: msg.power_w ?? null, until: new Date(Date.now() + msg.minutes * 60e3).toISOString() } : null; mock.data.override = o; return { override: o }; }
+      return msg.type.startsWith("recorder") ? mock.stats : {};
+    },
     callService: () => {} };
   const el = document.createElement("eos-cockpit-panel");
   document.body.append(el);

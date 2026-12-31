@@ -23,7 +23,7 @@ from .const import (CONF_SOLCAST_KEY, CONF_SOLCAST_SITE, CONF_LOAD_POWER, CONF_D
 from .eos_client import EosClient, EosError
 from .eos_config import K_LOAD_SOURCE, K_PV_PROVIDER, LOAD_HISTORY, PV_SOLCAST
 from .load_forecast import forecast as load_forecast
-from .plan import Command, current_command, fallback, series
+from .plan import MODE_EXPORT, Command, current_command, fallback, forced, series
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,6 +50,9 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
         self._solcast = None  # the last answer of Solcast; kept over restarts to save calls
         self._solcast_sent = False
         self.load_info = None  # what the last own load forecast was built from
+        self._override_store = Store(hass, 1, f"{DOMAIN}.override")
+        self.override = None  # {"mode", "power_w", "until"}: a mode the user forces; kept over restarts
+        self._override_loaded = False
 
     async def _push_soc(self) -> str | None:
         """Give EOS the state of charge; EOS plans with an empty battery without it."""
@@ -92,6 +95,7 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
             timedelta(minutes=cfg.get(CONF_MAX_PLAN_AGE_MIN, DEFAULT_MAX_PLAN_AGE_MIN)))
         if command.reason != "plan":
             problems.append(command.reason)
+        command = await self._overridden(command, now)
         await self._execute(command)
         return {"command": command, "plan": plan or {}, "health": health, "problems": problems,
                 "solution": self._solution or {}, "forecast": self._forecast,
@@ -191,9 +195,35 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
         self._forecast = [{"t": stamp, "price": row.get(FORECAST_KEYS[0]), "pv_w": row.get(FORECAST_KEYS[1]),
                            "load_w": row.get(FORECAST_KEYS[2])} for stamp, row in sorted(rows.items())]
 
+    async def _overridden(self, command: Command, now) -> Command:
+        """The forced mode while it lasts. When it ends, the hardware goes back to the plan or to neutral."""
+        if not self._override_loaded:
+            self._override_loaded = True
+            self.override = await self._override_store.async_load() or None
+        if not self.override:
+            return command
+        until = dt_util.parse_datetime(self.override["until"])
+        if until and now < until:
+            cfg = self.settings
+            limit = cfg[CONF_MAX_DISCHARGE_W] if self.override["mode"] == MODE_EXPORT else cfg[CONF_MAX_CHARGE_W]
+            return forced(self.override["mode"], self.override.get("power_w"), limit, until)
+        await self.set_override(None, refresh=False)
+        return command
+
+    async def set_override(self, override: dict | None, refresh: bool = True) -> None:
+        had = self.override
+        self.override = override
+        self._override_loaded = True
+        await self._override_store.async_save(override or {})
+        self._applied = None
+        if had and not override and not self.control:
+            await self.release()  # nobody else would take the forced mode back
+        if refresh:
+            await self.async_request_refresh()
+
     async def _execute(self, command: Command, force: bool = False) -> None:
         """Write to the hardware only on a change, and again after the re-assert time."""
-        if not self.control:
+        if not self.control and command.reason != "override":
             return
         now = dt_util.utcnow()
         reassert = timedelta(minutes=self.settings.get(CONF_REASSERT_MIN, DEFAULT_REASSERT_MIN))

@@ -64,3 +64,9 @@ Mit Adresse lesen die Tests nur von EOS.
 ## Panel
 
 Drei Tabs: Übersicht (Kacheln, Energiefluss, Zeitleiste, Fahrplan), Prognose (Diagramme, Stundentabelle), Einstellungen (Steuerung, Trockenlauf, Datenquellen).
+
+## Einstellungen und Übersteuerung
+
+Der Tab „Einstellungen" enthält alle Einstellungen mit Beschreibung: EOS-Server, Standort, PV-Flächen und Prognose, Strompreis, Verbrauch und Wetter, Speicher (mit Verschleißkosten), Wechselrichter und Netzanschluss, Planung (Horizont, Takt), Messwerte und Steuermodul. „Speichern und an EOS übertragen" schreibt nur, was von EOS abweicht. Der Dialog unter Geräte & Dienste bleibt als zweiter Weg erhalten.
+
+Mit der Übersteuerung lässt sich eine Betriebsart (Normalbetrieb, Netzladen mit Leistung, Entladen sperren, Einspeisen) für 15 Minuten bis 12 Stunden erzwingen. Sie gilt auch bei ausgeschalteter Steuerung, übersteht einen Neustart und endet von selbst; im Trockenlauf wird nur protokolliert.

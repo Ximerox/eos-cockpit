@@ -37,6 +37,15 @@ class Command:
         return self.mode, round((self.power_w or 0) / 100)
 
 
+def forced(mode: str, power_w: float | None, limit_w: float, until: datetime) -> Command:
+    """A mode the user forces for a while, in place of the plan."""
+    power = None
+    if mode in (MODE_CHARGE, MODE_EXPORT):
+        power = max(0.0, min(float(power_w or limit_w), float(limit_w)))
+    factor = power / limit_w if power is not None and limit_w else 1.0
+    return Command(mode, power, round(factor, 3), "OVERRIDE", until=until, next_mode=None, reason="override")
+
+
 def fallback(reason: str) -> Command:
     """The neutral state: the inverter works on its own."""
     return Command(MODE_NORMAL, None, 1.0, "FALLBACK", reason=reason)

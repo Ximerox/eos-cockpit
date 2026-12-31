@@ -19,6 +19,12 @@ K_CHARGE_EFF, K_DISCHARGE_EFF = "charge_efficiency_pct", "discharge_efficiency_p
 EFFICIENCIES = ((K_CHARGE_EFF, "charge_efficiency", "effective_charging_efficiency"),
                 (K_DISCHARGE_EFF, "discharge_efficiency", "effective_discharging_efficiency"))
 K_RESOURCE, K_CHARGE_W, K_DISCHARGE_W = "resource_id", "max_charge_w", "max_discharge_w"
+# Wear of the battery per kWh taken out of it; EOS only moves energy when the gain is higher.
+K_WEAR_CT = "storage_cost_ct"
+K_INVERTER_W, K_AC_CHARGE_W = "inverter_power_w", "ac_charge_power_w"
+# Limits of the grid connection in W; 0 means no limit.
+K_IMPORT_LIMIT_W, K_EXPORT_LIMIT_W = "import_limit_w", "export_limit_w"
+K_HORIZON_H, K_PLAN_EVERY_MIN, K_TIMEZONE = "horizon_hours", "plan_every_min", "timezone"
 
 PRICE_TIBBER, PRICE_FIXED = "tibber", "fixed"
 PRICE_PROVIDERS = {PRICE_TIBBER: "ElecPriceTibber", PRICE_FIXED: "ElecPriceFixed"}
@@ -120,7 +126,33 @@ def plan_writes(values: dict, config: dict) -> list[tuple[str, object]]:
         put("weather/provider", values[K_WEATHER])
 
     out.extend(_battery_writes(values, config))
+
+    inverter = _inverter(config, values.get(K_RESOURCE))
+    if inverter:  # a new inverter is created together with the battery
+        base = f"devices/inverters/{inverter}/profile_adjustment/"
+        for key, target in ((K_INVERTER_W, "nominal_power_w"), (K_AC_CHARGE_W, "max_ac_charge_power_w")):
+            if values.get(key):
+                put(base + target, float(values[key]))
+    for key, target in ((K_IMPORT_LIMIT_W, "import_limit_w"), (K_EXPORT_LIMIT_W, "export_limit_w")):
+        if values.get(key) is not None:
+            put("devices/grid_connection/" + target, float(values[key]) or None)
+    if values.get(K_HORIZON_H):
+        put("optimization/horizon_hours", int(values[K_HORIZON_H]))
+    if values.get(K_PLAN_EVERY_MIN):
+        put("ems/interval", float(values[K_PLAN_EVERY_MIN]) * 60)
+        put("ems/mode", "OPTIMIZATION")  # without it EOS does not plan on its own
+    if values.get(K_TIMEZONE):
+        put("general/timezone_override", values[K_TIMEZONE])
     return out
+
+
+def _inverter(config: dict, battery: str | None) -> str | None:
+    """The inverter of the battery, else the first one."""
+    inverters = get(config, "devices/inverters") or {}
+    for name, inverter in inverters.items():
+        if battery and inverter.get("battery_id") == battery:
+            return name
+    return next(iter(inverters), None)
 
 
 def _battery_writes(values: dict, config: dict) -> list[tuple[str, object]]:
@@ -134,6 +166,8 @@ def _battery_writes(values: dict, config: dict) -> list[tuple[str, object]]:
         if values.get(key) is not None:
             profile[target] = round(float(values[key]) / 100, 4)
     limits = {"min_soc_percentage": int(values.get(K_MIN_SOC, 10)), "max_soc_percentage": int(values.get(K_MAX_SOC, 100))}
+    if values.get(K_WEAR_CT) is not None:
+        limits["levelized_cost_of_storage_amt_kwh"] = round(float(values[K_WEAR_CT]) / 100, 5)
     out: list[tuple[str, object]] = []
     batteries = get(config, "devices/batteries") or {}
     if device not in batteries:
@@ -141,10 +175,11 @@ def _battery_writes(values: dict, config: dict) -> list[tuple[str, object]]:
         new = {"device_id": device, "battery_profile": "generic-lfp", "profile_adjustment": profile, **limits}
         out.append(("devices/batteries", {**batteries, device: new}))
         if not (get(config, "devices/inverters") or {}):
-            power = max(profile["max_charge_power_w"], profile["max_discharge_power_w"])
+            power = float(values.get(K_INVERTER_W) or max(profile["max_charge_power_w"], profile["max_discharge_power_w"]))
             out.append(("devices/inverters", {"inverter1": {
                 "device_id": "inverter1", "inverter_profile": "generic-hybrid", "battery_id": device,
-                "profile_adjustment": {"nominal_power_w": power, "max_ac_charge_power_w": profile["max_charge_power_w"]}}}))
+                "profile_adjustment": {"nominal_power_w": power, "max_ac_charge_power_w": float(
+                    values.get(K_AC_CHARGE_W) or profile["max_charge_power_w"])}}}))
         return out
     base = f"devices/batteries/{device}/"
     effective = {target: get(config, base + source) for _, target, source in EFFICIENCIES}
@@ -211,4 +246,19 @@ def read_values(config: dict, device: str | None = None) -> dict:
         for key, source in ((K_MIN_SOC, "min_soc_percentage"), (K_MAX_SOC, "max_soc_percentage")):
             if battery.get(source) is not None:
                 values[key] = battery[source]
+        if battery.get("levelized_cost_of_storage_amt_kwh") is not None:
+            values[K_WEAR_CT] = round(battery["levelized_cost_of_storage_amt_kwh"] * 100, 3)
+    inverter = (get(config, "devices/inverters") or {}).get(_inverter(config, values.get(K_RESOURCE)) or "") or {}
+    for key, target in ((K_INVERTER_W, "nominal_power_w"), (K_AC_CHARGE_W, "max_ac_charge_power_w")):
+        value = (inverter.get("profile_adjustment") or {}).get(target) or inverter.get("effective_" + target)
+        if value:
+            values[key] = value
+    for key, target in ((K_IMPORT_LIMIT_W, "import_limit_w"), (K_EXPORT_LIMIT_W, "export_limit_w")):
+        values[key] = get(config, "devices/grid_connection/" + target) or 0
+    if get(config, "optimization/horizon_hours"):
+        values[K_HORIZON_H] = get(config, "optimization/horizon_hours")
+    if get(config, "ems/interval"):
+        values[K_PLAN_EVERY_MIN] = round(get(config, "ems/interval") / 60, 1)
+    if get(config, "general/timezone"):
+        values[K_TIMEZONE] = get(config, "general/timezone")
     return values
