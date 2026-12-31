@@ -1,0 +1,634 @@
+/* EOS Cockpit panel. One file, no dependencies. Data: WebSocket command eos_cockpit/data,
+   live values from hass.states, measured history from the recorder. */
+
+const TEXT = {
+  de: {
+    title: "EOS Cockpit", now: "Jetzt", until: "bis", then: "danach", open_end: "bis zum Ende des Plans",
+    target: "Soll-Leistung", last_action: "Letzte Aktion", plan_from: "Plan von", no_plan: "Kein Plan",
+    control: "Steuerung", dry_run: "Trockenlauf", on: "an", off: "aus",
+    status: { ok: "In Ordnung", eos_unreachable: "EOS nicht erreichbar", no_plan: "Kein Plan", plan_stale: "Plan veraltet",
+      plan_expired: "Plan abgelaufen", no_instruction: "Kein Befehl für den Speicher", soc_missing: "Ladestand fehlt",
+      soc_invalid: "Ladestand ungültig" },
+    mode: { normal: "Normalbetrieb", charge: "Netzladen", hold: "Entladen gesperrt", export: "Einspeisen aus Speicher" },
+    soc: "Ladestand", price_now: "Strompreis jetzt", low: "Tief", high: "Hoch", at: "um",
+    pv_today: "PV heute", measured: "gemessen", tomorrow: "morgen", forecast: "Prognose",
+    cost: "Kosten laut Plan", import: "Netzbezug", export: "Einspeisung", autarky: "Autarkie laut Plan",
+    of_load: "des Verbrauchs aus PV und Speicher", next: "Nächster Wechsel", none: "keiner",
+    flow: "Energiefluss", pv: "PV", house: "Haus", battery: "Speicher", grid: "Netz",
+    flow_hint: "Leistungssensoren unter Einstellungen > Geräte & Dienste > EOS Cockpit > Konfigurieren > Messwerte wählen.",
+    chart_price: "Strompreis", chart_price_sub: "Bezugspreis in ct/kWh",
+    chart_power: "Erzeugung und Verbrauch", chart_power_sub: "Leistung in kW",
+    chart_soc: "Ladestand und Betriebsart", chart_soc_sub: "Ladestand in %, darunter die geplante Betriebsart",
+    solid: "gemessen", dashed: "Prognose oder Plan", grid_plan: "Netzbezug laut Plan", minimum: "Minimum",
+    schedule: "Fahrplan", table: "Werte als Tabelle", time: "Zeit", price: "Preis", load: "Verbrauch",
+    mode_col: "Betriebsart", duration: "Dauer", loading: "Daten werden geladen …",
+    confirm_live: "Trockenlauf ausschalten? Solange die Steuerung an ist, schaltet EOS Cockpit dann wirklich deine Anlage.",
+    confirm_control: "Steuerung einschalten? Ohne Trockenlauf schaltet EOS Cockpit dann wirklich deine Anlage.",
+    live: "schaltet die Anlage", simulated: "protokolliert nur", idle: "nur Anzeige", hours: "h", minutes: "min",
+  },
+  en: {
+    title: "EOS Cockpit", now: "Now", until: "until", then: "then", open_end: "until the end of the plan",
+    target: "Target power", last_action: "Last action", plan_from: "Plan from", no_plan: "No plan",
+    control: "Control", dry_run: "Dry run", on: "on", off: "off",
+    status: { ok: "OK", eos_unreachable: "EOS unreachable", no_plan: "No plan", plan_stale: "Plan stale",
+      plan_expired: "Plan expired", no_instruction: "No instruction for the battery", soc_missing: "State of charge missing",
+      soc_invalid: "State of charge invalid" },
+    mode: { normal: "Normal operation", charge: "Grid charge", hold: "Discharge blocked", export: "Export from battery" },
+    soc: "State of charge", price_now: "Price now", low: "Low", high: "High", at: "at",
+    pv_today: "PV today", measured: "measured", tomorrow: "tomorrow", forecast: "Forecast",
+    cost: "Cost by plan", import: "Grid import", export: "Feed-in", autarky: "Self-sufficiency by plan",
+    of_load: "of the consumption from PV and battery", next: "Next change", none: "none",
+    flow: "Energy flow", pv: "PV", house: "House", battery: "Battery", grid: "Grid",
+    flow_hint: "Pick power sensors under Settings > Devices & services > EOS Cockpit > Configure > Measurements.",
+    chart_price: "Electricity price", chart_price_sub: "Import price in ct/kWh",
+    chart_power: "Generation and consumption", chart_power_sub: "Power in kW",
+    chart_soc: "State of charge and mode", chart_soc_sub: "State of charge in %, the planned mode below",
+    solid: "measured", dashed: "forecast or plan", grid_plan: "Grid import by plan", minimum: "Minimum",
+    schedule: "Schedule", table: "Values as a table", time: "Time", price: "Price", load: "Consumption",
+    mode_col: "Mode", duration: "Duration", loading: "Loading data …",
+    confirm_live: "Turn off the dry run? While control is on, EOS Cockpit then really switches your system.",
+    confirm_control: "Turn on control? Without the dry run, EOS Cockpit then really switches your system.",
+    live: "switches the system", simulated: "only logs", idle: "display only", hours: "h", minutes: "min",
+  },
+};
+
+const HOUR = 3600e3;
+const MODES = ["normal", "charge", "hold", "export"];
+
+const STYLE = `
+:host { display:block; min-height:100vh; background:var(--primary-background-color); color:var(--primary-text-color);
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased;
+  --ink:var(--primary-text-color); --ink2:var(--secondary-text-color); --card:var(--card-background-color,#fff);
+  --line:var(--divider-color,#e7e7e7);
+  --pv:#f2a600; --load:#257de0; --grid:#f47230; --bat:#00b894; --price:#6a4ce2;
+  --m-normal:#c2c2c2; --m-charge:#257de0; --m-hold:#f47230; --m-export:#ee7fac;
+  --good:#0aac23; --warn:#fbb315; --crit:#dc3c3d; }
+:host([dark]) { --pv:#d28e05; --load:#338ced; --grid:#e76624; --bat:#00a888; --price:#9887ef;
+  --m-normal:#474747; --m-charge:#338ced; --m-hold:#e76624; --m-export:#e24d8b; }
+* { box-sizing:border-box; }
+.wrap { max-width:1500px; margin:0 auto; padding:16px 20px 48px; }
+header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+h1 { font-size:22px; font-weight:600; margin:0 auto 0 0; letter-spacing:-.01em; }
+.pill { display:inline-flex; align-items:center; gap:8px; height:32px; padding:0 12px; border-radius:16px;
+  background:var(--card); border:1px solid var(--line); font-size:13px; color:var(--ink); white-space:nowrap; }
+button.pill { cursor:pointer; font:inherit; font-size:13px; }
+button.pill:hover { border-color:var(--ink2); }
+.dot { width:8px; height:8px; border-radius:50%; background:var(--ink2); flex:none; }
+.dot.good { background:var(--good); } .dot.warn { background:var(--warn); } .dot.crit { background:var(--crit); }
+.muted { color:var(--ink2); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; min-width:0; }
+.top { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr); gap:16px; margin-bottom:16px; }
+.left { display:grid; gap:16px; align-content:start; min-width:0; }
+.hero .label, .tile .label, .card h2 { font-size:13px; font-weight:500; color:var(--ink2); margin:0; }
+.hero .value { font-size:48px; line-height:1.1; font-weight:600; letter-spacing:-.02em; margin:6px 0 8px; }
+.hero .sub { font-size:15px; } .hero .sub + .sub { margin-top:4px; color:var(--ink2); font-size:13px; }
+.swatch { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:8px; vertical-align:baseline; }
+.tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:16px; }
+.tile .value { font-size:28px; font-weight:600; letter-spacing:-.01em; margin:6px 0 4px; }
+.tile .value small { font-size:15px; font-weight:500; color:var(--ink2); margin-left:4px; }
+.tile .sub { font-size:12.5px; color:var(--ink2); line-height:1.45; }
+.meter { height:6px; border-radius:3px; background:color-mix(in srgb,var(--bat) 22%,transparent); margin-top:10px; overflow:hidden; }
+.meter i { display:block; height:100%; border-radius:3px; background:var(--bat); }
+.flow { display:flex; flex-direction:column; } #flow { flex:1; display:flex; flex-direction:column; justify-content:center; }
+.flow svg { display:block; width:100%; height:auto; max-height:460px; }
+.flow .hint { font-size:12.5px; color:var(--ink2); margin-top:8px; }
+.flow text { fill:var(--ink); font-size:13px; } .flow text.k { fill:var(--ink2); font-size:12px; }
+.flow text.v { font-weight:600; font-size:15px; }
+.flow .wire { stroke:var(--line); stroke-width:2; fill:none; }
+.flow .run { stroke-width:2.5; fill:none; stroke-linecap:round; stroke-dasharray:2 10; animation:run 1.1s linear infinite; }
+.flow .run.rev { animation-direction:reverse; }
+@keyframes run { to { stroke-dashoffset:-24; } }
+@media (prefers-reduced-motion:reduce) { .flow .run { animation:none; stroke-dasharray:none; } }
+.charts { display:grid; gap:16px; }
+.card h2 { font-size:16px; font-weight:600; color:var(--ink); }
+.card .desc { font-size:12.5px; color:var(--ink2); margin:2px 0 0; }
+.head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; margin-bottom:8px; }
+.legend { display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; color:var(--ink2); align-items:center; }
+.legend span { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.key { width:18px; height:0; border-top:2px solid var(--ink2); display:inline-block; }
+.key.dash { border-top-style:dashed; }
+.chart { position:relative; touch-action:pan-y; }
+.chart svg { display:block; width:100%; overflow:visible; }
+.chart text { fill:var(--ink2); font-size:11.5px; font-variant-numeric:tabular-nums; }
+.chart text.day { fill:var(--ink); font-weight:600; }
+.chart text.note { fill:var(--ink); font-size:12px; font-weight:600; }
+.chart .g { stroke:var(--line); stroke-width:1; } .chart .axis { stroke:var(--ink2); stroke-opacity:.45; stroke-width:1; }
+.chart .ref { stroke:var(--ink2); stroke-width:1.5; stroke-dasharray:6 4; }
+.chart .cross { stroke:var(--ink2); stroke-width:1; visibility:hidden; }
+.chart .past { fill:var(--card); opacity:.45; pointer-events:none; }
+.tip { position:absolute; top:8px; pointer-events:none; background:var(--card); border:1px solid var(--line);
+  border-radius:10px; padding:8px 10px; font-size:12.5px; box-shadow:0 6px 20px rgba(0,0,0,.16); min-width:150px; z-index:2; }
+.tip b { display:block; font-weight:600; margin-bottom:4px; }
+.tip div { display:flex; justify-content:space-between; gap:14px; align-items:center; line-height:1.6; }
+.tip div span:first-child { display:inline-flex; align-items:center; gap:6px; color:var(--ink2); }
+.tip div span:last-child { font-variant-numeric:tabular-nums; font-weight:500; }
+.bottom { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:16px; margin-top:16px; align-items:start; }
+table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+th { text-align:left; font-weight:500; color:var(--ink2); padding:6px 8px 6px 0; border-bottom:1px solid var(--line); }
+td { padding:7px 8px 7px 0; border-bottom:1px solid var(--line); } tr:last-child td { border-bottom:0; }
+td.num, th.num { text-align:right; padding-right:0; padding-left:8px; }
+details summary { cursor:pointer; font-size:16px; font-weight:600; list-style-position:outside; }
+details[open] summary { margin-bottom:10px; }
+.scroll { max-height:420px; overflow:auto; }
+.empty { padding:64px 0; text-align:center; color:var(--ink2); }
+@media (max-width:900px) { .top, .bottom { grid-template-columns:minmax(0,1fr); } .hero .value { font-size:36px; }
+  .wrap { padding:12px 12px 40px; } }
+`;
+
+function ticks(min, max, count = 4) {
+  const span = max - min || 1;
+  const raw = span / count;
+  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw);
+  const out = [];
+  for (let v = Math.floor(min / step) * step; v <= max + step * 1e-6; v += step) out.push(+v.toFixed(6));
+  if (out[0] > min) out.unshift(+(out[0] - step).toFixed(6));
+  if (out[out.length - 1] < max) out.push(+(out[out.length - 1] + step).toFixed(6));
+  return out;
+}
+
+function pathOf(points, x, y, step) {
+  let d = "", open = false, last = null;
+  for (const [t, v] of points) {
+    if (v == null || Number.isNaN(v)) { open = false; continue; }
+    const px = x(t).toFixed(1), py = y(v).toFixed(1);
+    if (!open) d += `M${px} ${py}`;
+    else d += step ? `H${px}V${py}` : `L${px} ${py}`;
+    open = true; last = [t, v];
+  }
+  return { d, last };
+}
+
+class EosCockpitPanel extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._data = null; this._hist = {}; this._charts = {}; this._width = 0; this._liveKey = "";
+  }
+
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    this.toggleAttribute("dark", !!(hass.themes && hass.themes.darkMode));
+    if (first && this.isConnected) this._start();
+    else this._live();
+  }
+  set narrow(value) { this._narrow = value; }
+  set panel(value) { this._panel = value; }
+
+  connectedCallback() {
+    this._observer = new ResizeObserver(() => {
+      const width = this.clientWidth;
+      if (Math.abs(width - this._width) > 8) { this._width = width; this._render(); }
+    });
+    this._observer.observe(this);
+    if (this._hass) this._start();
+  }
+  disconnectedCallback() {
+    clearInterval(this._timer); clearInterval(this._histTimer); this._timer = null;
+    if (this._observer) this._observer.disconnect();
+  }
+
+  get t() { return TEXT[(this._hass && this._hass.language || "en").slice(0, 2)] || TEXT.en; }
+  get locale() { return (this._hass && this._hass.language) || "en"; }
+
+  _start() {
+    if (this._timer) return;
+    this._load();
+    this._timer = setInterval(() => this._load(), 60e3);
+    this._histTimer = setInterval(() => this._loadHistory(), 300e3);
+  }
+
+  async _load() {
+    try {
+      const data = await this._hass.callWS({ type: "eos_cockpit/data" });
+      const firstData = !this._data;
+      this._data = data; this._error = null;
+      if (firstData) this._loadHistory();
+    } catch (error) { this._error = (error && error.message) || String(error); }
+    this._render();
+  }
+
+  /* Measured values since local midnight: 5 minute statistics, raw history where there are none. */
+  async _loadHistory() {
+    const e = this._data && this._data.entities;
+    if (!e) return;
+    const ids = [e.soc, e.pv, e.load].filter(Boolean);
+    if (!ids.length) return;
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    const out = {};
+    try {
+      const stats = await this._hass.callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(),
+        statistic_ids: ids, period: "5minute", types: ["mean"] });
+      for (const id of ids) if (stats[id] && stats[id].length) out[id] = stats[id].map((r) => [+new Date(r.start) + 150e3, r.mean]);
+    } catch (error) { /* fall through to history */ }
+    const missing = ids.filter((id) => !out[id]);
+    if (missing.length) {
+      try {
+        const raw = await this._hass.callWS({ type: "history/history_during_period", start_time: start.toISOString(),
+          end_time: new Date().toISOString(), entity_ids: missing, minimal_response: true, no_attributes: true });
+        for (const id of missing) {
+          const bins = new Map();
+          for (const row of raw[id] || []) {
+            const value = parseFloat(row.s);
+            if (Number.isNaN(value)) continue;
+            const bin = Math.floor((row.lu * 1000) / 300e3);
+            const b = bins.get(bin) || [0, 0]; b[0] += value; b[1] += 1; bins.set(bin, b);
+          }
+          out[id] = [...bins.entries()].sort((a, b) => a[0] - b[0]).map(([bin, b]) => [bin * 300e3 + 150e3, b[0] / b[1]]);
+        }
+      } catch (error) { /* no history: the charts show forecasts only */ }
+    }
+    this._hist = out;
+    this._render();
+  }
+
+  /* ---------- helpers ---------- */
+  _num(value, digits = 0) {
+    return value == null || Number.isNaN(value) ? "–"
+      : value.toLocaleString(this.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+  _power(watts) {
+    if (watts == null) return "–";
+    const a = Math.abs(watts);
+    return a >= 1000 ? `${this._num(a / 1000, a >= 10000 ? 1 : 2)} kW` : `${this._num(a)} W`;
+  }
+  _clock(ms) { return new Date(ms).toLocaleTimeString(this.locale, { hour: "2-digit", minute: "2-digit" }); }
+  _day(ms) { return new Date(ms).toLocaleDateString(this.locale, { weekday: "short", day: "2-digit", month: "2-digit" }); }
+  _span(ms) {
+    const m = Math.round(ms / 60e3), h = Math.floor(m / 60);
+    return h ? `${h} ${this.t.hours}${m % 60 ? ` ${m % 60} ${this.t.minutes}` : ""}` : `${m} ${this.t.minutes}`;
+  }
+  /* Time of day, with the weekday when it is not today or not the day of the reference. */
+  _when(ms, x, reference) {
+    const day = (v) => new Date(v).toDateString();
+    const other = reference == null ? day(ms) !== day(x.now) : day(ms) !== day(reference);
+    return (other ? new Date(ms).toLocaleDateString(this.locale, { weekday: "short" }) + " " : "") + this._clock(ms);
+  }
+  _state(id) {
+    const s = id && this._hass.states[id];
+    if (!s) return null;
+    const v = parseFloat(s.state);
+    if (Number.isNaN(v)) return null;
+    const unit = s.attributes.unit_of_measurement;
+    return unit === "kW" ? v * 1000 : unit === "MW" ? v * 1e6 : v;
+  }
+  _factor(id) {
+    const s = id && this._hass.states[id];
+    const unit = s && s.attributes.unit_of_measurement;
+    return unit === "kW" ? 1000 : unit === "MW" ? 1e6 : 1;
+  }
+  _liveValues() {
+    const e = this._data.entities, sign = this._data.signs;
+    const grid = this._state(e.grid), bat = this._state(e.battery), pv = this._state(e.pv), load = this._state(e.load);
+    return {
+      soc: this._state(e.soc), pv: pv == null ? null : Math.abs(pv), load: load == null ? null : Math.abs(load),
+      grid: grid == null ? null : (sign.grid_import_positive ? grid : -grid),          // + import
+      battery: bat == null ? null : (sign.battery_charge_positive ? bat : -bat),       // + charging
+    };
+  }
+
+  _live() {
+    if (!this._data || !this._data.ready) return;
+    const v = this._liveValues();
+    const key = [v.soc, v.pv, v.load, v.grid, v.battery, this._hass.states[this._data.entities.control]?.state,
+      this._hass.states[this._data.entities.dry_run]?.state].join("|");
+    if (key === this._liveKey) return;
+    this._liveKey = key;
+    const root = this.shadowRoot;
+    const flow = root.getElementById("flow");
+    if (flow) flow.innerHTML = this._flow(v);
+    const soc = root.getElementById("soc-tile");
+    if (soc) soc.innerHTML = this._socTile(v);
+    const pills = root.getElementById("pills");
+    if (pills) pills.innerHTML = this._pills();
+  }
+
+  /* ---------- derived numbers ---------- */
+  _derive() {
+    const d = this._data, now = Date.now();
+    const fc = d.forecast.map((r) => ({ t: +new Date(r.t), price: r.price == null ? null : r.price * 100, pv: r.pv_w, load: r.load_w }));
+    const plan = d.series.map((r) => ({ ...r, t: +new Date(r.t) }));
+    const step = plan.length > 1 ? plan[1].t - plan[0].t : 900e3;
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    const x0 = +midnight;
+    const planEnd = plan.length ? plan[plan.length - 1].t + step : now + 24 * HOUR;
+    const dayEnd = new Date(planEnd - 1); dayEnd.setHours(24, 0, 0, 0);
+    const x1 = fc.length ? Math.min(+dayEnd, fc[fc.length - 1].t + 900e3) : planEnd;
+    const ahead = fc.filter((r) => r.t + 900e3 > now && r.t < planEnd && r.price != null);
+    const current = fc.filter((r) => r.t <= now).pop();
+    let low = null, high = null;
+    for (const r of ahead) { if (!low || r.price < low.price) low = r; if (!high || r.price > high.price) high = r; }
+    const kwh = (rows, key, hours) => rows.reduce((sum, r) => sum + (r[key] || 0) * hours, 0) / 1000;
+    const today = fc.filter((r) => r.t >= x0 && r.t < x0 + 24 * HOUR), tomorrow = fc.filter((r) => r.t >= x0 + 24 * HOUR);
+    const pvHist = this._hist[d.entities.pv];
+    const pvMeasured = pvHist ? pvHist.reduce((s, [, v]) => s + Math.abs(v || 0) * this._factor(d.entities.pv) * (5 / 60), 0) / 1000 : null;
+    const sum = (key) => plan.reduce((s, r) => s + (r[key] || 0), 0) / 1000;
+    const gridIn = sum("grid_in_wh"), gridOut = sum("grid_out_wh"), load = sum("load_wh");
+    const segments = [];
+    for (const r of plan) {
+      const last = segments[segments.length - 1];
+      if (last && last.mode === r.mode) last.end = r.t + step; else segments.push({ mode: r.mode, start: r.t, end: r.t + step });
+    }
+    return { now, fc, plan, step, x0, x1, planEnd, current, low, high, pvToday: kwh(today, "pv", 0.25), pvTomorrow: kwh(tomorrow, "pv", 0.25),
+      pvMeasured, gridIn, gridOut, load, autarky: load > 0 ? Math.max(0, 1 - gridIn / load) : null, segments };
+  }
+
+  /* ---------- pieces ---------- */
+  _pills() {
+    const d = this._data, t = this.t, e = d.entities;
+    const problem = d.problems[0];
+    const tone = !problem ? "good" : (problem.startsWith("soc") ? "warn" : "crit");
+    const control = e.control ? this._hass.states[e.control]?.state === "on" : d.control;
+    const dry = e.dry_run ? this._hass.states[e.dry_run]?.state === "on" : d.dry_run;
+    const effect = !control ? t.idle : dry ? t.simulated : t.live;
+    return `
+      <span class="pill"><i class="dot ${tone}"></i>${problem ? (t.status[problem] || problem) : t.status.ok}</span>
+      <span class="pill muted">${d.generated_at ? `${t.plan_from} ${this._clock(+new Date(d.generated_at))}` : t.no_plan}</span>
+      <button class="pill" data-toggle="control" aria-pressed="${control}"><i class="dot ${control ? (dry ? "warn" : "good") : ""}"></i>${t.control}: ${control ? t.on : t.off}</button>
+      <button class="pill" data-toggle="dry_run" aria-pressed="${dry}"><i class="dot ${dry ? "warn" : ""}"></i>${t.dry_run}: ${dry ? t.on : t.off}</button>
+      <span class="pill muted">${effect}</span>`;
+  }
+
+  _hero(x) {
+    const d = this._data, t = this.t, c = d.command;
+    if (!c) return `<div class="card hero"><p class="label">${t.now}</p><div class="value">–</div></div>`;
+    const until = c.until && c.next_mode ? `${t.until} ${this._clock(+new Date(c.until))}${c.next_mode ? `, ${t.then} ${t.mode[c.next_mode]}` : ""}` : t.open_end;
+    const target = c.power_w != null && c.mode !== "hold" ? ` · ${t.target} ${this._power(c.power_w)}` : "";
+    const action = d.last_action && d.last_action !== "none" ? `<div class="sub">${t.last_action}: ${d.last_action}${d.last_action_at ? ` (${this._clock(+new Date(d.last_action_at))})` : ""}</div>` : "";
+    return `<div class="card hero"><p class="label">${t.now}</p>
+      <div class="value"><i class="swatch" style="background:var(--m-${c.mode});width:14px;height:14px"></i>${t.mode[c.mode] || c.mode}</div>
+      <div class="sub">${until}${target}</div>${action}</div>`;
+  }
+
+  _socTile(v) {
+    const b = this._data.battery, t = this.t;
+    const kwh = v.soc != null && b.capacity_kwh ? `${this._num(v.soc / 100 * b.capacity_kwh, 1)} kWh` : "";
+    const flow = v.battery == null || Math.abs(v.battery) < 20 ? "" : ` · ${v.battery > 0 ? "+" : "−"}${this._power(v.battery)}`;
+    return `<p class="label">${t.soc}</p><div class="value">${this._num(v.soc)}<small>%</small></div>
+      <div class="sub">${kwh}${flow}</div><div class="meter"><i style="width:${Math.max(0, Math.min(100, v.soc || 0))}%"></i></div>`;
+  }
+
+  _tiles(x, v) {
+    const t = this.t, d = this._data;
+    const tile = (label, value, unit, sub) => `<div class="card tile"><p class="label">${label}</p>
+      <div class="value">${value}${unit ? `<small>${unit}</small>` : ""}</div><div class="sub">${sub || ""}</div></div>`;
+    const price = x.current && x.current.price != null ? this._num(x.current.price, 1) : "–";
+    const range = x.low && x.high ? `${t.low} ${this._num(x.low.price, 1)} ct ${t.at} ${this._clock(x.low.t)}<br>${t.high} ${this._num(x.high.price, 1)} ct ${t.at} ${this._clock(x.high.t)}` : "";
+    const pvSub = `${x.pvMeasured != null ? `${this._num(x.pvMeasured, 1)} kWh ${t.measured}<br>` : ""}${t.tomorrow} ${this._num(x.pvTomorrow, 1)} kWh ${t.forecast}`;
+    const cost = d.costs == null ? null : d.costs - (d.revenues || 0);
+    const next = d.command && d.command.until && d.command.next_mode;
+    return `<div class="card tile" id="soc-tile">${this._socTile(v)}</div>
+      ${tile(t.price_now, price, "ct/kWh", range)}
+      ${tile(t.pv_today, this._num(x.pvToday, 1), "kWh", pvSub)}
+      ${tile(t.cost, cost == null ? "–" : this._num(cost, 2), "€", `${t.import} ${this._num(x.gridIn, 1)} kWh<br>${t.export} ${this._num(x.gridOut, 1)} kWh`)}
+      ${tile(t.autarky, x.autarky == null ? "–" : this._num(x.autarky * 100), "%", t.of_load)}
+      ${tile(t.next, next ? this._clock(+new Date(d.command.until)) : t.none, "", next ? `<i class="swatch" style="background:var(--m-${d.command.next_mode})"></i>${t.mode[d.command.next_mode]}` : "")}`;
+  }
+
+  _flow(v) {
+    const t = this.t, e = this._data.entities;
+    const hub = [180, 165];
+    const nodes = {
+      pv: { at: [180, 48], color: "var(--pv)", label: t.pv, value: v.pv, icon: `<circle r="5"/><path d="M0-11v-4M0 11v4M-11 0h-4M11 0h4M-7.8-7.8l-2.8-2.8M7.8 7.8l2.8 2.8M-7.8 7.8l-2.8 2.8M7.8-7.8l2.8-2.8"/>` },
+      grid: { at: [52, 165], color: "var(--grid)", label: t.grid, value: v.grid, icon: `<path d="M0-13l-6 26M0-13l6 26M-4.2 4h8.4M-2.6-3h5.2M-10-3h20M-9 13h18"/>` },
+      house: { at: [308, 165], color: "var(--load)", label: t.house, value: v.load, icon: `<path d="M-11 0L0-10 11 0M-8-2v12h16V-2M-2.5 10V3h5v7"/>` },
+      battery: { at: [180, 282], color: "var(--bat)", label: t.battery, value: v.battery,
+        icon: `<rect x="-7" y="-11" width="14" height="23" rx="2.5"/><path d="M-3-14h6"/><rect x="-4" y="${(9 - 17 * Math.max(0, Math.min(100, v.soc || 0)) / 100).toFixed(1)}" width="8" height="${(17 * Math.max(0, Math.min(100, v.soc || 0)) / 100).toFixed(1)}" fill="var(--bat)" stroke="none"/>` },
+    };
+    /* direction: true = toward the hub */
+    const dir = { pv: v.pv > 20 ? true : null, house: v.load > 20 ? false : null,
+      grid: v.grid == null || Math.abs(v.grid) < 20 ? null : v.grid > 0,
+      battery: v.battery == null || Math.abs(v.battery) < 20 ? null : v.battery < 0 };
+    let svg = "";
+    for (const [key, n] of Object.entries(nodes)) {
+      const d = `M${n.at[0]} ${n.at[1]}L${hub[0]} ${hub[1]}`;
+      svg += `<path class="wire" d="${d}"/>`;
+      if (dir[key] != null) svg += `<path class="run${dir[key] ? "" : " rev"}" d="${d}" stroke="${n.color}"/>`;
+    }
+    svg += `<circle cx="${hub[0]}" cy="${hub[1]}" r="5" fill="var(--card)" stroke="var(--ink2)" stroke-width="2"/>`;
+    for (const [key, n] of Object.entries(nodes)) {
+      const [cx, cy] = n.at;
+      const side = key === "grid" ? -1 : key === "house" ? 1 : 0;
+      let note = "";
+      if (key === "grid" && dir.grid != null) note = dir.grid ? t.import : t.export;
+      if (key === "battery" && v.soc != null) note = `${this._num(v.soc)} %`;
+      const tx = side ? cx : cx + 44, anchor = side ? "middle" : "start";
+      const ty = side ? cy + 50 : cy - 8;
+      svg += `<circle cx="${cx}" cy="${cy}" r="30" fill="var(--card)" stroke="${n.color}" stroke-width="2"/>
+        <g transform="translate(${cx} ${cy})" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${n.icon}</g>
+        <text class="k" x="${tx}" y="${ty}" text-anchor="${anchor}">${n.label}${note ? ` · ${note}` : ""}</text>
+        <text class="v" x="${tx}" y="${ty + 19}" text-anchor="${anchor}">${this._power(n.value)}</text>`;
+    }
+    const missing = !e.pv && !e.load && !e.grid && !e.battery;
+    return `<svg viewBox="0 0 360 330" role="img" aria-label="${t.flow}">${svg}</svg>${missing ? `<p class="hint">${t.flow_hint}</p>` : ""}`;
+  }
+
+  /* One chart. series: [{name, color, points:[[ms,value]], dash, area, step}] */
+  _chart(id, cfg, x) {
+    const W = Math.max(320, this._chartWidth), H = cfg.height, m = { l: 44, r: 14, t: 24, b: 26 + (cfg.strip ? 22 : 0) };
+    const values = cfg.series.flatMap((s) => s.points.map((p) => p[1])).filter((v) => v != null && !Number.isNaN(v));
+    let lo = cfg.min != null ? cfg.min : Math.min(...values), hi = cfg.max != null ? cfg.max : Math.max(...values);
+    if (!values.length) { lo = 0; hi = 1; }
+    if (hi - lo < 1e-9) hi = lo + 1;
+    const yt = cfg.ticks || ticks(lo, hi, 4);
+    lo = yt[0]; hi = yt[yt.length - 1];
+    const px = (t) => m.l + (t - x.x0) / (x.x1 - x.x0) * (W - m.l - m.r);
+    const py = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+    const base = H - m.b;
+    let s = `<clipPath id="clip-${id}"><rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}"/></clipPath>`;
+    for (const v of yt) s += `<line class="g" x1="${m.l}" x2="${W - m.r}" y1="${py(v).toFixed(1)}" y2="${py(v).toFixed(1)}"/><text x="${m.l - 8}" y="${(py(v) + 4).toFixed(1)}" text-anchor="end">${this._num(v, cfg.digits || 0)}</text>`;
+    const every = W < 620 ? 12 : 6;
+    for (let t = x.x0; t <= x.x1 + 1; t += HOUR) {
+      const h = new Date(t).getHours();
+      if (h === 0) s += `<line class="g" x1="${px(t).toFixed(1)}" x2="${px(t).toFixed(1)}" y1="${m.t}" y2="${base}"/>`;
+      if (h % every === 0 && t < x.x1) {
+        const anchor = t === x.x0 ? "start" : "middle";
+        s += h === 0 ? `<text class="day" x="${px(t).toFixed(1)}" y="${H - 6}" text-anchor="${anchor}">${this._day(t)}</text>`
+          : `<text x="${px(t).toFixed(1)}" y="${H - 6}" text-anchor="middle">${this._clock(t)}</text>`;
+      }
+    }
+    s += `<line class="axis" x1="${m.l}" x2="${W - m.r}" y1="${base}" y2="${base}"/>`;
+    for (const ref of cfg.refs || []) {
+      s += `<line class="ref" x1="${m.l}" x2="${W - m.r}" y1="${py(ref.value).toFixed(1)}" y2="${py(ref.value).toFixed(1)}"/>
+        <text class="note" x="${W - m.r}" y="${(py(ref.value) - 6).toFixed(1)}" text-anchor="end">${ref.label}</text>`;
+    }
+    s += `<g clip-path="url(#clip-${id})">`;
+    for (const ser of cfg.series) {
+      const { d } = pathOf(ser.points, px, py, ser.step);
+      if (!d) continue;
+      if (ser.area) {
+        const pts = ser.points.filter((p) => p[1] != null);
+        s += `<path d="${d}L${px(pts[pts.length - 1][0]).toFixed(1)} ${base}L${px(pts[0][0]).toFixed(1)} ${base}Z" fill="${ser.color}" opacity=".1"/>`;
+      }
+      s += `<path d="${d}" fill="none" stroke="${ser.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"${ser.dash ? ' stroke-dasharray="5 5"' : ""}/>`;
+    }
+    s += "</g>";
+    for (const mark of cfg.marks || []) {
+      const cx = px(mark.t), cy = py(mark.value), right = cx > W - 90;
+      s += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${mark.color}" stroke="var(--card)" stroke-width="2"/>
+        <text class="note" x="${(cx + (right ? -9 : 9)).toFixed(1)}" y="${(cy - 9).toFixed(1)}" text-anchor="${right ? "end" : "start"}">${mark.label}</text>`;
+    }
+    if (cfg.strip) {
+      const y = base + 10;
+      for (const seg of cfg.strip) {
+        const a = px(seg.start) + 1, b = px(seg.end) - 1;
+        if (b > a) s += `<rect x="${a.toFixed(1)}" y="${y}" width="${(b - a).toFixed(1)}" height="6" rx="3" fill="var(--m-${seg.mode})"><title>${this.t.mode[seg.mode]} ${this._clock(seg.start)}–${this._clock(seg.end)}</title></rect>`;
+      }
+    }
+    const nx = px(x.now);
+    s += `<line class="ref" x1="${nx.toFixed(1)}" x2="${nx.toFixed(1)}" y1="${m.t - 18}" y2="${base}"/>
+      <text class="note" x="${(nx + 6).toFixed(1)}" y="${m.t - 8}">${this.t.now}</text>
+      <line class="cross" x1="0" x2="0" y1="${m.t}" y2="${base}"/>`;
+    this._charts[id] = { cfg, m, W, x0: x.x0, x1: x.x1 };
+    return `<div class="chart" data-chart="${id}"><svg viewBox="0 0 ${W} ${H + (cfg.strip ? 0 : 0)}" height="${H}" role="img" aria-label="${cfg.label}">${s}</svg><div class="tip" hidden></div></div>`;
+  }
+
+  _legend(items, styles) {
+    return `<div class="legend">${items.map(([name, color]) => `<span><i class="swatch" style="background:${color};margin:0"></i>${name}</span>`).join("")}
+      ${styles ? `<span><i class="key"></i>${this.t.solid}</span><span><i class="key dash"></i>${this.t.dashed}</span>` : ""}</div>`;
+  }
+
+  _chartsHtml(x) {
+    const t = this.t, d = this._data, e = d.entities;
+    const hist = (id, scale = 1, abs = false) => (this._hist[id] || []).map(([ms, v]) => [ms, v == null ? null : (abs ? Math.abs(v) : v) * scale]);
+    const price = x.fc.map((r) => [r.t, r.price]);
+    if (price.length) price.push([price[price.length - 1][0] + 900e3, price[price.length - 1][1]]);
+    const marks = [];
+    if (x.low && x.high && x.low !== x.high) {
+      marks.push({ t: x.low.t, value: x.low.price, color: "var(--price)", label: `${this._num(x.low.price, 1)} ct`, below: true });
+      marks.push({ t: x.high.t, value: x.high.price, color: "var(--price)", label: `${this._num(x.high.price, 1)} ct` });
+    }
+    const chartPrice = this._chart("price", { height: 210, digits: 0, label: t.chart_price, unit: "ct/kWh", tipDigits: 1,
+      series: [{ name: t.price, color: "var(--price)", points: price, step: true }], marks }, x);
+
+    const pvF = x.fc.map((r) => [r.t, r.pv == null ? null : r.pv / 1000]), loadF = x.fc.map((r) => [r.t, r.load == null ? null : r.load / 1000]);
+    const gridPlan = x.plan.map((r) => [r.t, r.grid_in_wh == null ? null : r.grid_in_wh / (x.step / HOUR) / 1000]);
+    if (gridPlan.length) gridPlan.push([x.planEnd, gridPlan[gridPlan.length - 1][1]]);
+    const power = [
+      { name: `${t.pv} (${t.forecast})`, color: "var(--pv)", points: pvF, dash: true },
+      { name: `${t.house} (${t.forecast})`, color: "var(--load)", points: loadF, dash: true },
+      { name: t.grid_plan, color: "var(--grid)", points: gridPlan, dash: true, step: true },
+    ];
+    if (this._hist[e.pv]) power.unshift({ name: `${t.pv} (${t.measured})`, color: "var(--pv)", points: hist(e.pv, this._factor(e.pv) / 1000, true), area: true });
+    if (this._hist[e.load]) power.splice(1, 0, { name: `${t.house} (${t.measured})`, color: "var(--load)", points: hist(e.load, this._factor(e.load) / 1000, true) });
+    const chartPower = this._chart("power", { height: 250, min: 0, digits: 1, label: t.chart_power, unit: "kW", tipDigits: 2, series: power }, x);
+
+    const socPlan = x.plan.map((r) => [r.t, r.soc]);
+    const soc = [{ name: `${t.soc} (${t.dashed})`, color: "var(--bat)", points: socPlan, dash: true }];
+    if (this._hist[e.soc]) soc.unshift({ name: `${t.soc} (${t.measured})`, color: "var(--bat)", points: hist(e.soc), area: true });
+    const refs = d.battery.min_soc ? [{ value: d.battery.min_soc, label: `${t.minimum} ${this._num(d.battery.min_soc)} %` }] : [];
+    const chartSoc = this._chart("soc", { height: 240, min: 0, max: 100, ticks: [0, 25, 50, 75, 100], label: t.chart_soc, unit: "%", tipDigits: 0,
+      series: soc, refs, strip: x.segments }, x);
+    const used = MODES.filter((mode) => x.segments.some((seg) => seg.mode === mode));
+
+    return `<div class="charts">
+      <div class="card"><div class="head"><div><h2>${t.chart_price}</h2><p class="desc">${t.chart_price_sub}</p></div></div>${chartPrice}</div>
+      <div class="card"><div class="head"><div><h2>${t.chart_power}</h2><p class="desc">${t.chart_power_sub}</p></div>
+        ${this._legend([[t.pv, "var(--pv)"], [t.house, "var(--load)"], [t.grid_plan, "var(--grid)"]], true)}</div>${chartPower}</div>
+      <div class="card"><div class="head"><div><h2>${t.chart_soc}</h2><p class="desc">${t.chart_soc_sub}</p></div>
+        ${this._legend([[t.soc, "var(--bat)"], ...used.map((mode) => [t.mode[mode], `var(--m-${mode})`])], true)}</div>${chartSoc}</div>
+    </div>`;
+  }
+
+  _bottom(x) {
+    const t = this.t;
+    const rows = x.segments.map((seg) => `<tr><td>${this._when(seg.start, x)} – ${this._when(seg.end, x, seg.start)}</td>
+      <td><i class="swatch" style="background:var(--m-${seg.mode})"></i>${t.mode[seg.mode] || seg.mode}</td><td class="num">${this._span(seg.end - seg.start)}</td></tr>`).join("");
+    const byTime = new Map(x.plan.map((r) => [r.t, r]));
+    const hours = x.fc.filter((r) => r.t + HOUR > x.now && r.t < x.planEnd && new Date(r.t).getMinutes() === 0).map((r) => {
+      const p = byTime.get(r.t) || {};
+      return `<tr><td>${this._day(r.t)} ${this._clock(r.t)}</td><td class="num">${this._num(r.price, 1)}</td><td class="num">${this._num((r.pv || 0) / 1000, 2)}</td>
+        <td class="num">${this._num((r.load || 0) / 1000, 2)}</td><td class="num">${p.soc == null ? "–" : this._num(p.soc)}</td><td>${p.mode ? t.mode[p.mode] : "–"}</td></tr>`;
+    }).join("");
+    return `<div class="bottom">
+      <div class="card"><div class="head"><h2>${t.schedule}</h2></div>
+        <table><thead><tr><th>${t.time}</th><th>${t.mode_col}</th><th class="num">${t.duration}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="card"><details><summary>${t.table}</summary><div class="scroll"><table><thead><tr><th>${t.time}</th><th class="num">${t.price} ct</th>
+        <th class="num">${t.pv} kW</th><th class="num">${t.load} kW</th><th class="num">${t.soc} %</th><th>${t.mode_col}</th></tr></thead><tbody>${hours}</tbody></table></div></details></div>
+    </div>`;
+  }
+
+  _render() {
+    if (!this._hass) return;
+    const root = this.shadowRoot, t = this.t;
+    const open = root.querySelector("details")?.open;
+    const menu = `<ha-menu-button></ha-menu-button>`;
+    if (!this._data || !this._data.ready) {
+      root.innerHTML = `<style>${STYLE}</style><div class="wrap"><header>${menu}<h1>${t.title}</h1></header>
+        <div class="card empty">${this._error || t.loading}</div></div>`;
+      this._wire();
+      return;
+    }
+    const wrapWidth = Math.min(1500, this.clientWidth || 1200) - (this.clientWidth <= 900 ? 24 : 40);
+    this._chartWidth = wrapWidth - 42;
+    this._charts = {};
+    const x = this._derive(), v = this._liveValues();
+    root.innerHTML = `<style>${STYLE}</style><div class="wrap">
+      <header>${menu}<h1>${t.title}</h1><div id="pills" style="display:contents">${this._pills()}</div></header>
+      <div class="top"><div class="left">${this._hero(x)}<div class="tiles">${this._tiles(x, v)}</div></div>
+        <div class="card flow"><div class="head"><h2>${t.flow}</h2></div><div id="flow">${this._flow(v)}</div></div></div>
+      ${this._chartsHtml(x)}${this._bottom(x)}</div>`;
+    if (open) root.querySelector("details").open = true;
+    this._liveKey = "";
+    this._wire();
+  }
+
+  _wire() {
+    const root = this.shadowRoot;
+    const menu = root.querySelector("ha-menu-button");
+    if (menu) { menu.hass = this._hass; menu.narrow = this._narrow; }
+    if (!this._wired) {
+      this._wired = true;
+      root.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-toggle]");
+        if (button) this._toggle(button.dataset.toggle);
+      });
+      root.addEventListener("pointermove", (event) => this._hover(event));
+      this.addEventListener("mouseleave", () => this._hover(null));
+    }
+  }
+
+  _toggle(which) {
+    const e = this._data.entities, id = e[which];
+    if (!id) return;
+    const isOn = (key) => this._hass.states[e[key]]?.state === "on";
+    const turnOn = !isOn(which);
+    if (which === "dry_run" && !turnOn && isOn("control") && !confirm(this.t.confirm_live)) return;
+    if (which === "control" && turnOn && !isOn("dry_run") && !confirm(this.t.confirm_control)) return;
+    this._hass.callService("switch", turnOn ? "turn_on" : "turn_off", { entity_id: id });
+  }
+
+  _hover(event) {
+    const root = this.shadowRoot;
+    const host = event && event.target.closest && event.target.closest(".chart");
+    for (const el of root.querySelectorAll(".chart")) {
+      const c = this._charts[el.dataset.chart];
+      const cross = el.querySelector(".cross"), tip = el.querySelector(".tip");
+      if (!c || !host) { cross.style.visibility = "hidden"; tip.hidden = true; continue; }
+      const box = host.getBoundingClientRect();
+      const scale = c.W / box.width;
+      const sx = Math.max(c.m.l, Math.min(c.W - c.m.r, (event.clientX - box.left) * scale));
+      const time = c.x0 + (sx - c.m.l) / (c.W - c.m.l - c.m.r) * (c.x1 - c.x0);
+      cross.setAttribute("x1", sx); cross.setAttribute("x2", sx); cross.style.visibility = "visible";
+      if (el !== host) { tip.hidden = true; continue; }
+      let rows = "";
+      for (const ser of c.cfg.series) {
+        let best = null;
+        for (const p of ser.points) {
+          if (p[1] == null) continue;
+          const dist = ser.step ? (p[0] <= time ? time - p[0] : Infinity) : Math.abs(p[0] - time);
+          if (!best || dist < best[0]) best = [dist, p[1]];
+        }
+        if (best && best[0] <= 20 * 60e3) rows += `<div><span><i class="key${ser.dash ? " dash" : ""}" style="border-color:${ser.color}"></i>${ser.name}</span><span>${this._num(best[1], c.cfg.tipDigits)} ${c.cfg.unit}</span></div>`;
+      }
+      tip.innerHTML = `<b>${this._day(time)} ${this._clock(Math.round(time / 300e3) * 300e3)}</b>${rows}`;
+      tip.hidden = false;
+      const left = sx / scale;
+      tip.style.left = left > box.width * 0.62 ? "auto" : `${left + 14}px`;
+      tip.style.right = left > box.width * 0.62 ? `${box.width - left + 14}px` : "auto";
+    }
+  }
+}
+
+if (!customElements.get("eos-cockpit-panel")) customElements.define("eos-cockpit-panel", EosCockpitPanel);

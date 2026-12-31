@@ -111,6 +111,18 @@
       "apply": {
         "title": "Transfer to EOS",
         "description": "EOS refused a value: {detail}\n\n\"Submit\" tries again."
+      },
+      "measurements": {
+        "title": "Measurements",
+        "description": "Power sensors shown in the panel. All fields are optional.",
+        "data": {
+          "pv_power_entity": "PV power",
+          "load_power_entity": "House consumption",
+          "grid_power_entity": "Grid power",
+          "battery_power_entity": "Battery power",
+          "grid_positive_import": "Grid: a positive value means import",
+          "battery_positive_charging": "Battery: a positive value means charging"
+        }
       }
     },
     "error": {
@@ -306,8 +318,21 @@
           "price": "Electricity price",
           "energy": "Feed-in, consumption, weather",
           "battery": "Battery",
+          "measurements": "Measurements",
           "driver": "Control",
           "apply": "Save and transfer to EOS"
+        }
+      },
+      "measurements": {
+        "title": "Measurements",
+        "description": "Power sensors shown in the panel. All fields are optional.",
+        "data": {
+          "pv_power_entity": "PV power",
+          "load_power_entity": "House consumption",
+          "grid_power_entity": "Grid power",
+          "battery_power_entity": "Battery power",
+          "grid_positive_import": "Grid: a positive value means import",
+          "battery_positive_charging": "Battery: a positive value means charging"
         }
       }
     },

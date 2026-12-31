@@ -2,3 +2,5 @@ backup/
 AENDERUNGEN.md
 __pycache__/
 *.pyc
+tests/preview/mock.json
+.claude/

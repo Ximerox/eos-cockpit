@@ -40,6 +40,13 @@ class EosClient:
     async def solution(self) -> dict:
         return await self._request("GET", "/v1/energy-management/optimization/solution", timeout=30)
 
+    async def forecast(self, keys, start: datetime, end: datetime) -> dict:
+        """Prediction series on the 15 minute grid: {timestamp: {key: value}}."""
+        params = [("keys", key) for key in keys] + [("start_datetime", start.isoformat()),
+                                                    ("end_datetime", end.isoformat()), ("interval", "15 minutes")]
+        result = await self._request("GET", "/v1/prediction/dataframe", params=params, timeout=30)
+        return result.get("data") or {}
+
     async def put_config(self, path: str, value, secret: bool = False) -> None:
         """Set one value of the configuration. The answer of EOS (the whole configuration) is dropped."""
         try:

@@ -111,6 +111,18 @@
       "apply": {
         "title": "Übertragung nach EOS",
         "description": "EOS hat einen Wert abgelehnt: {detail}\n\nMit „Absenden“ wird es erneut versucht."
+      },
+      "measurements": {
+        "title": "Messwerte",
+        "description": "Leistungssensoren für die Anzeige im Panel. Alle Felder sind freiwillig.",
+        "data": {
+          "pv_power_entity": "PV-Leistung",
+          "load_power_entity": "Hausverbrauch",
+          "grid_power_entity": "Netzleistung",
+          "battery_power_entity": "Speicherleistung",
+          "grid_positive_import": "Netz: positiver Wert bedeutet Bezug",
+          "battery_positive_charging": "Speicher: positiver Wert bedeutet Laden"
+        }
       }
     },
     "error": {
@@ -306,8 +318,21 @@
           "price": "Strompreis",
           "energy": "Einspeisung, Verbrauch, Wetter",
           "battery": "Speicher",
+          "measurements": "Messwerte",
           "driver": "Steuerung",
           "apply": "Speichern und an EOS übertragen"
+        }
+      },
+      "measurements": {
+        "title": "Messwerte",
+        "description": "Leistungssensoren für die Anzeige im Panel. Alle Felder sind freiwillig.",
+        "data": {
+          "pv_power_entity": "PV-Leistung",
+          "load_power_entity": "Hausverbrauch",
+          "grid_power_entity": "Netzleistung",
+          "battery_power_entity": "Speicherleistung",
+          "grid_positive_import": "Netz: positiver Wert bedeutet Bezug",
+          "battery_positive_charging": "Speicher: positiver Wert bedeutet Laden"
         }
       }
     },

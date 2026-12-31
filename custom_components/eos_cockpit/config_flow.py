@@ -14,7 +14,8 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from . import drivers
-from .const import (CONF_DRIVER, CONF_DRIVER_OPTIONS, CONF_MAX_CHARGE_W, CONF_MAX_DISCHARGE_W,
+from .const import (CONF_BATTERY_CHARGE_POSITIVE, CONF_BATTERY_POWER, CONF_GRID_IMPORT_POSITIVE, CONF_GRID_POWER,
+                    CONF_LOAD_POWER, CONF_PV_POWER, CONF_DRIVER, CONF_DRIVER_OPTIONS, CONF_MAX_CHARGE_W, CONF_MAX_DISCHARGE_W,
                     CONF_MAX_PLAN_AGE_MIN, CONF_REASSERT_MIN, CONF_RESOURCE, CONF_SOC, CONF_URL,
                     DEFAULT_MAX_PLAN_AGE_MIN, DEFAULT_REASSERT_MIN, DEFAULT_URL, DOMAIN)
 from .eos_client import EosClient, EosError
@@ -25,7 +26,7 @@ from .eos_config import (K_CAPACITY_KWH, K_FEED_IN_CT, K_FIXED_CT, K_LAT, K_LON,
 _LOGGER = logging.getLogger(__name__)
 
 # The sections in the order of the first setup.
-ORDER = ("location", "pv", "price", "energy", "battery", "driver", "apply")
+ORDER = ("location", "pv", "price", "energy", "battery", "measurements", "driver", "apply")
 ADD_ANOTHER = "add_another"
 
 
@@ -167,6 +168,20 @@ class _Steps:
             vol.Required(CONF_REASSERT_MIN, default=self._default(CONF_REASSERT_MIN, DEFAULT_REASSERT_MIN)): minutes,
         })
         return self.async_show_form(step_id="battery", data_schema=schema)
+
+    async def async_step_measurements(self, user_input=None):
+        """Live power sensors for the panel. All optional."""
+        keys = (CONF_PV_POWER, CONF_LOAD_POWER, CONF_GRID_POWER, CONF_BATTERY_POWER)
+        if user_input is not None:
+            for key in keys:  # a cleared field must not keep its old entity
+                self._values.pop(key, None)
+            self._values.update(user_input)
+            return await self._next("measurements")
+        power = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", device_class="power"))
+        fields = {vol.Optional(key, description={"suggested_value": self._values.get(key)}): power for key in keys}
+        fields[vol.Required(CONF_GRID_IMPORT_POSITIVE, default=self._default(CONF_GRID_IMPORT_POSITIVE, True))] = bool
+        fields[vol.Required(CONF_BATTERY_CHARGE_POSITIVE, default=self._default(CONF_BATTERY_CHARGE_POSITIVE, True))] = bool
+        return self.async_show_form(step_id="measurements", data_schema=vol.Schema(fields))
 
     async def async_step_driver(self, user_input=None):
         if user_input is not None:

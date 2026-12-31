@@ -11,6 +11,16 @@ CONF_DRIVER = "driver"
 CONF_DRIVER_OPTIONS = "driver_options"
 CONF_MAX_PLAN_AGE_MIN = "max_plan_age_min"
 CONF_REASSERT_MIN = "reassert_min"
+# Live power sensors for the panel; all optional.
+CONF_PV_POWER = "pv_power_entity"
+CONF_GRID_POWER = "grid_power_entity"
+CONF_LOAD_POWER = "load_power_entity"
+CONF_BATTERY_POWER = "battery_power_entity"
+CONF_GRID_IMPORT_POSITIVE = "grid_positive_import"
+CONF_BATTERY_CHARGE_POSITIVE = "battery_positive_charging"
+PANEL_URL = "eos-cockpit"
+STATIC_URL = "/eos_cockpit_static"
+FORECAST_KEYS = ("elecprice_marketprice_kwh", "pvforecast_ac_power", "loadforecast_power_w")
 
 DEFAULT_URL = "http://homeassistant.local:8503"
 DEFAULT_MAX_PLAN_AGE_MIN = 30

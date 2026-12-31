@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 from . import drivers
 from .const import (CONF_DRIVER, CONF_DRIVER_OPTIONS, CONF_MAX_CHARGE_W, CONF_MAX_DISCHARGE_W,
                     CONF_MAX_PLAN_AGE_MIN, CONF_REASSERT_MIN, CONF_RESOURCE, CONF_SOC, CONF_URL,
-                    DEFAULT_MAX_PLAN_AGE_MIN, DEFAULT_REASSERT_MIN, DOMAIN, UPDATE_INTERVAL_S)
+                    DEFAULT_MAX_PLAN_AGE_MIN, DEFAULT_REASSERT_MIN, DOMAIN, FORECAST_KEYS, UPDATE_INTERVAL_S)
 from .eos_client import EosClient, EosError
 from .plan import Command, current_command, fallback, series
 
@@ -37,6 +37,7 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
         self._applied_at = None
         self._solution = None
         self._solution_id = None
+        self._forecast = []
 
     async def _push_soc(self) -> str | None:
         """Give EOS the state of charge; EOS plans with an empty battery without it."""
@@ -67,6 +68,7 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
             if plan.get("id") != self._solution_id:
                 self._solution = await self.client.solution()
                 self._solution_id = plan.get("id")
+                await self._load_forecast()
         except EosError as error:
             _LOGGER.warning("EOS: %s", error)
             problems.append("eos_unreachable")
@@ -77,8 +79,19 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
             problems.append(command.reason)
         await self._execute(command)
         return {"command": command, "plan": plan or {}, "health": health, "problems": problems,
-                "solution": self._solution or {},
+                "solution": self._solution or {}, "forecast": self._forecast,
                 "series": series(self._solution, cfg[CONF_RESOURCE])}
+
+    async def _load_forecast(self) -> None:
+        """Prices and forecasts from local midnight for two days, for the charts. Optional."""
+        start = dt_util.start_of_local_day()
+        try:
+            rows = await self.client.forecast(FORECAST_KEYS, start, start + timedelta(days=2))
+        except EosError as error:
+            _LOGGER.debug("EOS forecast not available: %s", error)
+            return
+        self._forecast = [{"t": stamp, "price": row.get(FORECAST_KEYS[0]), "pv_w": row.get(FORECAST_KEYS[1]),
+                           "load_w": row.get(FORECAST_KEYS[2])} for stamp, row in sorted(rows.items())]
 
     async def _execute(self, command: Command, force: bool = False) -> None:
         """Write to the hardware only on a change, and again after the re-assert time."""
