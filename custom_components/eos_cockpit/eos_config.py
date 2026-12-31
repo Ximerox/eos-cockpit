@@ -10,6 +10,9 @@ K_LAT, K_LON = "latitude", "longitude"
 K_PLANES, K_PV_PROVIDER = "planes", "pv_provider"
 K_PRICE, K_TOKEN, K_FIXED_CT = "price_provider", "tibber_token", "fixed_price_ct"
 K_FEED_IN_CT, K_YEAR_KWH, K_WEATHER = "feed_in_ct", "year_kwh", "weather_provider"
+# Where the load forecast comes from: the standard profile of EOS, or the measured history of the house.
+K_LOAD_SOURCE, LOAD_PROFILE, LOAD_HISTORY = "load_source", "profile", "history"
+LOAD_PROVIDERS = {LOAD_PROFILE: "LoadAkkudoktor", LOAD_HISTORY: "LoadImport"}
 K_CAPACITY_KWH, K_MIN_SOC, K_MAX_SOC = "capacity_kwh", "min_soc", "max_soc"
 # Efficiencies in percent. EOS takes them from the battery profile when they are not set.
 K_CHARGE_EFF, K_DISCHARGE_EFF = "charge_efficiency_pct", "discharge_efficiency_pct"
@@ -111,7 +114,7 @@ def plan_writes(values: dict, config: dict) -> list[tuple[str, object]]:
         put("feedintariff/provider", "FeedInTariffFixed")
     if values.get(K_YEAR_KWH) is not None:
         put("load/loadakkudoktor/loadakkudoktor_year_energy_kwh", float(values[K_YEAR_KWH]))
-        put("load/provider", "LoadAkkudoktor")
+        put("load/provider", LOAD_PROVIDERS[values.get(K_LOAD_SOURCE) or LOAD_PROFILE])
     if values.get(K_WEATHER):
         put("weather/provider", values[K_WEATHER])
 
@@ -184,6 +187,9 @@ def read_values(config: dict, device: str | None = None) -> dict:
     year = get(config, "load/loadakkudoktor/loadakkudoktor_year_energy_kwh")
     if year:
         values[K_YEAR_KWH] = year
+    for name, provider in LOAD_PROVIDERS.items():
+        if get(config, "load/provider") == provider:
+            values[K_LOAD_SOURCE] = name
     if get(config, "weather/provider") in WEATHER_PROVIDERS:
         values[K_WEATHER] = get(config, "weather/provider")
     batteries = get(config, "devices/batteries") or {}

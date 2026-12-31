@@ -42,7 +42,7 @@ SENSORS = (
               value=lambda c: parse_time(c.data["plan"].get("generated_at"))),
     EosSensor(key="status", device_class=SensorDeviceClass.ENUM,
               options=["ok", "eos_unreachable", "no_plan", "plan_stale", "plan_expired", "no_instruction",
-                       "soc_missing", "soc_invalid"],
+                       "soc_missing", "soc_invalid", "load_history_missing"],
               value=_status, attributes=lambda c: {"problems": c.data["problems"]}),
     EosSensor(key="last_action", value=lambda c: c.last_action[:255],
               attributes=lambda c: {"at": c.last_action_at, "control": c.control, "dry_run": c.dry_run}),

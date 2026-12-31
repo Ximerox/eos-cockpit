@@ -56,6 +56,10 @@ class EosClient:
                 raise EosError(f"PUT {path}: refused") from None
             raise
 
+    async def import_prediction(self, provider: str, data: dict) -> None:
+        """Hand EOS a forecast series: start_datetime, interval and one list per key."""
+        await self._request("PUT", "/v1/prediction/import/" + provider, json=data, timeout=30)
+
     async def save_config(self) -> None:
         await self._request("PUT", "/v1/config/file", timeout=30)
 

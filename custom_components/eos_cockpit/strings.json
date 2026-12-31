@@ -102,12 +102,14 @@
       "energy": {
         "title": "Feed-in, consumption, weather",
         "data": {
+          "load_source": "Load forecast",
           "feed_in_ct": "Feed-in tariff",
           "year_kwh": "Yearly consumption of the house",
           "weather_provider": "Weather service"
         },
         "data_description": {
-          "year_kwh": "Without wallbox and heat pump when these become devices of their own later."
+          "year_kwh": "Without wallbox and heat pump when these become devices of their own later.",
+          "load_source": "The forecast from measured consumption takes the last four weeks and averages every hour, half of it from the same weekday."
         }
       },
       "apply": {
@@ -154,6 +156,12 @@
         "tibber": "Tibber (dynamic)",
         "fixed": "Fixed price"
       }
+    },
+    "load_source": {
+      "options": {
+        "profile": "Standard profile by yearly consumption",
+        "history": "From measured consumption (sensor “House consumption” under Measurements)"
+      }
     }
   },
   "entity": {
@@ -186,7 +194,8 @@
           "plan_expired": "Plan expired",
           "no_instruction": "No instruction for the battery",
           "soc_missing": "State of charge missing",
-          "soc_invalid": "State of charge invalid"
+          "soc_invalid": "State of charge invalid",
+          "load_history_missing": "Consumption history missing"
         }
       },
       "last_action": {
@@ -301,12 +310,14 @@
       "energy": {
         "title": "Feed-in, consumption, weather",
         "data": {
+          "load_source": "Load forecast",
           "feed_in_ct": "Feed-in tariff",
           "year_kwh": "Yearly consumption of the house",
           "weather_provider": "Weather service"
         },
         "data_description": {
-          "year_kwh": "Without wallbox and heat pump when these become devices of their own later."
+          "year_kwh": "Without wallbox and heat pump when these become devices of their own later.",
+          "load_source": "The forecast from measured consumption takes the last four weeks and averages every hour, half of it from the same weekday."
         }
       },
       "apply": {

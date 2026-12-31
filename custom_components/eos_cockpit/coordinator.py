@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
+from homeassistant.components.recorder import get_instance
+from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -12,10 +14,12 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from . import drivers
-from .const import (CONF_DRIVER, CONF_DRIVER_OPTIONS, CONF_MAX_CHARGE_W, CONF_MAX_DISCHARGE_W,
+from .const import (CONF_LOAD_POWER, CONF_DRIVER, CONF_DRIVER_OPTIONS, CONF_MAX_CHARGE_W, CONF_MAX_DISCHARGE_W,
                     CONF_MAX_PLAN_AGE_MIN, CONF_REASSERT_MIN, CONF_RESOURCE, CONF_SOC, CONF_URL,
                     DEFAULT_MAX_PLAN_AGE_MIN, DEFAULT_REASSERT_MIN, DOMAIN, FORECAST_KEYS, UPDATE_INTERVAL_S)
 from .eos_client import EosClient, EosError
+from .eos_config import K_LOAD_SOURCE, LOAD_HISTORY
+from .load_forecast import forecast as load_forecast
 from .plan import Command, current_command, fallback, series
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,6 +42,8 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
         self._solution = None
         self._solution_id = None
         self._forecast = []
+        self._load_pushed_at = None
+        self.load_info = None  # what the last own load forecast was built from
 
     async def _push_soc(self) -> str | None:
         """Give EOS the state of charge; EOS plans with an empty battery without it."""
@@ -64,6 +70,9 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
             if soc_problem:
                 problems.append(soc_problem)
             health = await self.client.health()
+            load_problem = await self._push_load()
+            if load_problem:
+                problems.append(load_problem)
             plan = await self.client.plan()
             if plan.get("id") != self._solution_id:
                 self._solution = await self.client.solution()
@@ -81,6 +90,41 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
         return {"command": command, "plan": plan or {}, "health": health, "problems": problems,
                 "solution": self._solution or {}, "forecast": self._forecast,
                 "series": series(self._solution, cfg[CONF_RESOURCE])}
+
+    async def _push_load(self) -> str | None:
+        """Once an hour: the load forecast from the measured history of the house, for three days."""
+        entity = self.settings.get(CONF_LOAD_POWER)
+        if self.settings.get(K_LOAD_SOURCE) != LOAD_HISTORY:
+            return None
+        if not entity:
+            return "load_history_missing"
+        now = dt_util.now()
+        if self._load_pushed_at and now - self._load_pushed_at < timedelta(hours=1):
+            return None
+        start = dt_util.start_of_local_day()
+        stats = await get_instance(self.hass).async_add_executor_job(
+            statistics_during_period, self.hass, dt_util.as_utc(start - timedelta(days=28)), None,
+            {entity}, "hour", None, {"mean"})
+        state = self.hass.states.get(entity)
+        unit = state.attributes.get("unit_of_measurement") if state else None
+        factor = {"kW": 1000.0, "MW": 1e6}.get(unit, 1.0)
+        samples = []
+        for row in stats.get(entity) or []:
+            when = row["start"]
+            when = dt_util.as_local(dt_util.utc_from_timestamp(when) if isinstance(when, (int, float)) else when)
+            if row.get("mean") is not None:
+                samples.append((when.weekday(), when.hour, abs(row["mean"]) * factor))
+        slots = [start + timedelta(hours=hour) for hour in range(72)]
+        values = load_forecast(samples, [(slot.weekday(), slot.hour) for slot in slots])
+        if values is None:
+            return "load_history_missing"
+        await self.client.import_prediction("LoadImport", {
+            "start_datetime": start.isoformat(), "interval": "1 hour", "loadforecast_power_w": values})
+        self._load_pushed_at = now
+        self.load_info = {"hours": len(samples), "kwh_per_day": round(sum(values[:24]) / 1000, 1)}
+        _LOGGER.info("EOS Cockpit load forecast from %s hours of history: %s kWh today",
+                     len(samples), self.load_info["kwh_per_day"])
+        return None
 
     async def _load_forecast(self) -> None:
         """Prices and forecasts from local midnight for two days, for the charts. Optional."""

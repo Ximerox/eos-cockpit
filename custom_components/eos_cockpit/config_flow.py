@@ -19,7 +19,7 @@ from .const import (CONF_BATTERY_CHARGE_POSITIVE, CONF_BATTERY_POWER, CONF_GRID_
                     CONF_MAX_PLAN_AGE_MIN, CONF_REASSERT_MIN, CONF_RESOURCE, CONF_SOC, CONF_URL,
                     DEFAULT_MAX_PLAN_AGE_MIN, DEFAULT_REASSERT_MIN, DEFAULT_URL, DOMAIN)
 from .eos_client import EosClient, EosError
-from .eos_config import (K_CAPACITY_KWH, K_CHARGE_EFF, K_DISCHARGE_EFF, K_FEED_IN_CT, K_FIXED_CT, K_LAT, K_LON, K_MAX_SOC, K_MIN_SOC, K_PLANES,
+from .eos_config import (K_LOAD_SOURCE, LOAD_HISTORY, LOAD_PROFILE, K_CAPACITY_KWH, K_CHARGE_EFF, K_DISCHARGE_EFF, K_FEED_IN_CT, K_FIXED_CT, K_LAT, K_LON, K_MAX_SOC, K_MIN_SOC, K_PLANES,
                          K_PRICE, K_PV_PROVIDER, K_TOKEN, K_WEATHER, K_YEAR_KWH, PRICE_FIXED, PRICE_PROVIDERS,
                          PRICE_TIBBER, PV_PROVIDERS, TOKEN_PATH, WEATHER_PROVIDERS, plan_writes, read_values)
 
@@ -139,6 +139,8 @@ class _Steps:
             return await self._next("energy")
         schema = vol.Schema({
             vol.Required(K_FEED_IN_CT, default=self._default(K_FEED_IN_CT, 0)): _number(0, 100, "any", "ct/kWh"),
+            vol.Required(K_LOAD_SOURCE, default=self._default(K_LOAD_SOURCE, LOAD_PROFILE)): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=[LOAD_PROFILE, LOAD_HISTORY], translation_key="load_source")),
             vol.Required(K_YEAR_KWH, default=self._default(K_YEAR_KWH, 3500)): _number(100, 1000000, 1, "kWh"),
             vol.Required(K_WEATHER, default=self._default(K_WEATHER, WEATHER_PROVIDERS[0])):
                 _dropdown(WEATHER_PROVIDERS),

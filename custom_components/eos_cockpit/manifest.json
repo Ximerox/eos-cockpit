@@ -4,9 +4,10 @@
   "codeowners": [],
   "config_flow": true,
   "dependencies": [
-    "http",
     "frontend",
+    "http",
     "panel_custom",
+    "recorder",
     "websocket_api"
   ],
   "documentation": "https://github.com/Akkudoktor-EOS/EOS",
@@ -14,8 +15,6 @@
   "iot_class": "local_polling",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.3.1",
-  "after_dependencies": [
-    "recorder"
-  ]
+  "version": "0.4.0",
+  "after_dependencies": []
 }

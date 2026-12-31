@@ -102,12 +102,14 @@
       "energy": {
         "title": "Einspeisung, Verbrauch, Wetter",
         "data": {
+          "load_source": "Lastprognose",
           "feed_in_ct": "Einspeisevergütung",
           "year_kwh": "Jahresverbrauch Haus",
           "weather_provider": "Wetterdienst"
         },
         "data_description": {
-          "year_kwh": "Ohne Wallbox und Wärmepumpe, wenn diese später eigene Geräte werden."
+          "year_kwh": "Ohne Wallbox und Wärmepumpe, wenn diese später eigene Geräte werden.",
+          "load_source": "Die Prognose aus dem gemessenen Verbrauch nimmt die letzten vier Wochen und rechnet für jede Stunde den Mittelwert, zur Hälfte vom gleichen Wochentag."
         }
       },
       "apply": {
@@ -154,6 +156,12 @@
         "tibber": "Tibber (dynamisch)",
         "fixed": "Fester Preis"
       }
+    },
+    "load_source": {
+      "options": {
+        "profile": "Standardprofil nach Jahresverbrauch",
+        "history": "Aus dem gemessenen Verbrauch (Sensor „Hausverbrauch“ unter Messwerte)"
+      }
     }
   },
   "entity": {
@@ -186,7 +194,8 @@
           "plan_expired": "Plan abgelaufen",
           "no_instruction": "Kein Befehl für den Speicher",
           "soc_missing": "Ladestand fehlt",
-          "soc_invalid": "Ladestand ungültig"
+          "soc_invalid": "Ladestand ungültig",
+          "load_history_missing": "Verbrauchsverlauf fehlt"
         }
       },
       "last_action": {
@@ -301,12 +310,14 @@
       "energy": {
         "title": "Einspeisung, Verbrauch, Wetter",
         "data": {
+          "load_source": "Lastprognose",
           "feed_in_ct": "Einspeisevergütung",
           "year_kwh": "Jahresverbrauch Haus",
           "weather_provider": "Wetterdienst"
         },
         "data_description": {
-          "year_kwh": "Ohne Wallbox und Wärmepumpe, wenn diese später eigene Geräte werden."
+          "year_kwh": "Ohne Wallbox und Wärmepumpe, wenn diese später eigene Geräte werden.",
+          "load_source": "Die Prognose aus dem gemessenen Verbrauch nimmt die letzten vier Wochen und rechnet für jede Stunde den Mittelwert, zur Hälfte vom gleichen Wochentag."
         }
       },
       "apply": {
