@@ -36,8 +36,9 @@ def _number(minimum, maximum, step, unit=None) -> selector.NumberSelector:
 
 
 def _dropdown(options, key=None) -> selector.SelectSelector:
+    extra = {"translation_key": key} if key else {}  # None is not a valid translation key
     return selector.SelectSelector(selector.SelectSelectorConfig(
-        options=list(options), translation_key=key, mode=selector.SelectSelectorMode.DROPDOWN))
+        options=list(options), mode=selector.SelectSelectorMode.DROPDOWN, **extra))
 
 
 class _Steps:
