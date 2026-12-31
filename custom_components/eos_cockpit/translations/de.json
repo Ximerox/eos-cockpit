@@ -19,6 +19,8 @@
           "max_plan_age_min": "Plan gilt höchstens",
           "reassert_min": "Befehl wiederholen nach",
           "capacity_kwh": "Nutzbare Kapazität",
+          "charge_efficiency_pct": "Wirkungsgrad Laden",
+          "discharge_efficiency_pct": "Wirkungsgrad Entladen",
           "min_soc": "Minimaler Ladestand",
           "max_soc": "Maximaler Ladestand"
         },
@@ -216,6 +218,8 @@
           "max_plan_age_min": "Plan gilt höchstens",
           "reassert_min": "Befehl wiederholen nach",
           "capacity_kwh": "Nutzbare Kapazität",
+          "charge_efficiency_pct": "Wirkungsgrad Laden",
+          "discharge_efficiency_pct": "Wirkungsgrad Entladen",
           "min_soc": "Minimaler Ladestand",
           "max_soc": "Maximaler Ladestand"
         },

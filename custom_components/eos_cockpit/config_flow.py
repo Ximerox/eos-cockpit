@@ -19,7 +19,7 @@ from .const import (CONF_BATTERY_CHARGE_POSITIVE, CONF_BATTERY_POWER, CONF_GRID_
                     CONF_MAX_PLAN_AGE_MIN, CONF_REASSERT_MIN, CONF_RESOURCE, CONF_SOC, CONF_URL,
                     DEFAULT_MAX_PLAN_AGE_MIN, DEFAULT_REASSERT_MIN, DEFAULT_URL, DOMAIN)
 from .eos_client import EosClient, EosError
-from .eos_config import (K_CAPACITY_KWH, K_FEED_IN_CT, K_FIXED_CT, K_LAT, K_LON, K_MAX_SOC, K_MIN_SOC, K_PLANES,
+from .eos_config import (K_CAPACITY_KWH, K_CHARGE_EFF, K_DISCHARGE_EFF, K_FEED_IN_CT, K_FIXED_CT, K_LAT, K_LON, K_MAX_SOC, K_MIN_SOC, K_PLANES,
                          K_PRICE, K_PV_PROVIDER, K_TOKEN, K_WEATHER, K_YEAR_KWH, PRICE_FIXED, PRICE_PROVIDERS,
                          PRICE_TIBBER, PV_PROVIDERS, TOKEN_PATH, WEATHER_PROVIDERS, plan_writes, read_values)
 
@@ -162,6 +162,8 @@ class _Steps:
                                             if self._values.get(K_CAPACITY_KWH) else {})): _number(0.1, 10000, "any", "kWh"),
             vol.Required(CONF_MAX_CHARGE_W, default=self._default(CONF_MAX_CHARGE_W, 5000)): watts,
             vol.Required(CONF_MAX_DISCHARGE_W, default=self._default(CONF_MAX_DISCHARGE_W, 5000)): watts,
+            vol.Required(K_CHARGE_EFF, default=self._default(K_CHARGE_EFF, 97)): _number(50, 100, 0.1, "%"),
+            vol.Required(K_DISCHARGE_EFF, default=self._default(K_DISCHARGE_EFF, 97)): _number(50, 100, 0.1, "%"),
             vol.Required(K_MIN_SOC, default=self._default(K_MIN_SOC, 10)): percent,
             vol.Required(K_MAX_SOC, default=self._default(K_MAX_SOC, 100)): percent,
             vol.Required(CONF_MAX_PLAN_AGE_MIN, default=self._default(CONF_MAX_PLAN_AGE_MIN, DEFAULT_MAX_PLAN_AGE_MIN)): minutes,

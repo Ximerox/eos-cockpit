@@ -42,6 +42,7 @@ def payload(hass: HomeAssistant, coordinator) -> dict:
         "forecast": data.get("forecast", []),
         "costs": solution.get("total_costs_amt"),
         "revenues": solution.get("total_revenues_amt"),
+        "losses_wh": solution.get("total_losses_energy_wh"),
         "battery": {"capacity_kwh": cfg.get(K_CAPACITY_KWH), "min_soc": cfg.get(K_MIN_SOC), "max_soc": cfg.get(K_MAX_SOC),
                     "max_charge_w": cfg.get(CONF_MAX_CHARGE_W), "max_discharge_w": cfg.get(CONF_MAX_DISCHARGE_W)},
         "entities": {"soc": cfg.get(CONF_SOC), "pv": cfg.get(CONF_PV_POWER), "load": cfg.get(CONF_LOAD_POWER),

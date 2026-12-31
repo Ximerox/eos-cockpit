@@ -22,6 +22,7 @@ const TEXT = {
     solid: "gemessen", dashed: "Prognose oder Plan", grid_plan: "Netzbezug laut Plan", minimum: "Minimum",
     schedule: "Fahrplan", table: "Werte als Tabelle", time: "Zeit", price: "Preis", load: "Verbrauch",
     mode_col: "Betriebsart", duration: "Dauer", loading: "Daten werden geladen …",
+    avg_price: "Ø Preis", later: "danach bis", losses: "Verluste", bands: "Farbige Bänder: geplante Betriebsart",
     confirm_live: "Trockenlauf ausschalten? Solange die Steuerung an ist, schaltet EOS Cockpit dann wirklich deine Anlage.",
     confirm_control: "Steuerung einschalten? Ohne Trockenlauf schaltet EOS Cockpit dann wirklich deine Anlage.",
     live: "schaltet die Anlage", simulated: "protokolliert nur", idle: "nur Anzeige", hours: "h", minutes: "min",
@@ -46,6 +47,7 @@ const TEXT = {
     solid: "measured", dashed: "forecast or plan", grid_plan: "Grid import by plan", minimum: "Minimum",
     schedule: "Schedule", table: "Values as a table", time: "Time", price: "Price", load: "Consumption",
     mode_col: "Mode", duration: "Duration", loading: "Loading data …",
+    avg_price: "Avg. price", later: "then up to", losses: "Losses", bands: "Coloured bands: planned mode",
     confirm_live: "Turn off the dry run? While control is on, EOS Cockpit then really switches your system.",
     confirm_control: "Turn on control? Without the dry run, EOS Cockpit then really switches your system.",
     live: "switches the system", simulated: "only logs", idle: "display only", hours: "h", minutes: "min",
@@ -381,7 +383,7 @@ class EosCockpitPanel extends HTMLElement {
     return `<div class="card tile" id="soc-tile">${this._socTile(v)}</div>
       ${tile(t.price_now, price, "ct/kWh", range)}
       ${tile(t.pv_today, this._num(x.pvToday, 1), "kWh", pvSub)}
-      ${tile(t.cost, cost == null ? "–" : this._num(cost, 2), "€", `${t.import} ${this._num(x.gridIn, 1)} kWh<br>${t.export} ${this._num(x.gridOut, 1)} kWh`)}
+      ${tile(t.cost, cost == null ? "–" : this._num(cost, 2), "€", `${t.import} ${this._num(x.gridIn, 1)} kWh · ${t.export} ${this._num(x.gridOut, 1)} kWh${d.losses_wh == null ? "" : `<br>${t.losses} ${this._num(d.losses_wh / 1000, 1)} kWh`}`)}
       ${tile(t.autarky, x.autarky == null ? "–" : this._num(x.autarky * 100), "%", t.of_load)}
       ${tile(t.next, next ? this._clock(+new Date(d.command.until)) : t.none, "", next ? `<i class="swatch" style="background:var(--m-${d.command.next_mode})"></i>${t.mode[d.command.next_mode]}` : "")}`;
   }
@@ -437,6 +439,10 @@ class EosCockpitPanel extends HTMLElement {
     const py = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
     const base = H - m.b;
     let s = `<clipPath id="clip-${id}"><rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}"/></clipPath>`;
+    for (const band of cfg.bands || []) {
+      const a = Math.max(m.l, px(band.start)), b = Math.min(W - m.r, px(band.end));
+      if (b > a) s += `<rect x="${a.toFixed(1)}" y="${m.t}" width="${(b - a).toFixed(1)}" height="${base - m.t}" fill="var(--m-${band.mode})" opacity=".14"/>`;
+    }
     for (const v of yt) s += `<line class="g" x1="${m.l}" x2="${W - m.r}" y1="${py(v).toFixed(1)}" y2="${py(v).toFixed(1)}"/><text x="${m.l - 8}" y="${(py(v) + 4).toFixed(1)}" text-anchor="end">${this._num(v, cfg.digits || 0)}</text>`;
     const every = W < 620 ? 12 : 6;
     for (let t = x.x0; t <= x.x1 + 1; t += HOUR) {
@@ -491,6 +497,8 @@ class EosCockpitPanel extends HTMLElement {
 
   _chartsHtml(x) {
     const t = this.t, d = this._data, e = d.entities;
+    const bands = x.segments.filter((seg) => seg.mode !== "normal");
+    const used = MODES.filter((mode) => x.segments.some((seg) => seg.mode === mode));
     const hist = (id, scale = 1, abs = false) => (this._hist[id] || []).map(([ms, v]) => [ms, v == null ? null : (abs ? Math.abs(v) : v) * scale]);
     const price = x.fc.map((r) => [r.t, r.price]);
     if (price.length) price.push([price[price.length - 1][0] + 900e3, price[price.length - 1][1]]);
@@ -500,7 +508,7 @@ class EosCockpitPanel extends HTMLElement {
       marks.push({ t: x.high.t, value: x.high.price, color: "var(--price)", label: `${this._num(x.high.price, 1)} ct` });
     }
     const chartPrice = this._chart("price", { height: 210, digits: 0, label: t.chart_price, unit: "ct/kWh", tipDigits: 1,
-      series: [{ name: t.price, color: "var(--price)", points: price, step: true }], marks }, x);
+      series: [{ name: t.price, color: "var(--price)", points: price, step: true }], marks, bands }, x);
 
     const pvF = x.fc.map((r) => [r.t, r.pv == null ? null : r.pv / 1000]), loadF = x.fc.map((r) => [r.t, r.load == null ? null : r.load / 1000]);
     const gridPlan = x.plan.map((r) => [r.t, r.grid_in_wh == null ? null : r.grid_in_wh / (x.step / HOUR) / 1000]);
@@ -512,18 +520,18 @@ class EosCockpitPanel extends HTMLElement {
     ];
     if (this._hist[e.pv]) power.unshift({ name: `${t.pv} (${t.measured})`, color: "var(--pv)", points: hist(e.pv, this._factor(e.pv) / 1000, true), area: true });
     if (this._hist[e.load]) power.splice(1, 0, { name: `${t.house} (${t.measured})`, color: "var(--load)", points: hist(e.load, this._factor(e.load) / 1000, true) });
-    const chartPower = this._chart("power", { height: 250, min: 0, digits: 1, label: t.chart_power, unit: "kW", tipDigits: 2, series: power }, x);
+    const chartPower = this._chart("power", { height: 250, min: 0, digits: 1, label: t.chart_power, unit: "kW", tipDigits: 2, series: power, bands }, x);
 
     const socPlan = x.plan.map((r) => [r.t, r.soc]);
     const soc = [{ name: `${t.soc} (${t.dashed})`, color: "var(--bat)", points: socPlan, dash: true }];
     if (this._hist[e.soc]) soc.unshift({ name: `${t.soc} (${t.measured})`, color: "var(--bat)", points: hist(e.soc), area: true });
     const refs = d.battery.min_soc ? [{ value: d.battery.min_soc, label: `${t.minimum} ${this._num(d.battery.min_soc)} %` }] : [];
     const chartSoc = this._chart("soc", { height: 240, min: 0, max: 100, ticks: [0, 25, 50, 75, 100], label: t.chart_soc, unit: "%", tipDigits: 0,
-      series: soc, refs, strip: x.segments }, x);
-    const used = MODES.filter((mode) => x.segments.some((seg) => seg.mode === mode));
+      series: soc, refs, strip: x.segments, bands }, x);
 
     return `<div class="charts">
-      <div class="card"><div class="head"><div><h2>${t.chart_price}</h2><p class="desc">${t.chart_price_sub}</p></div></div>${chartPrice}</div>
+      <div class="card"><div class="head"><div><h2>${t.chart_price}</h2><p class="desc">${t.chart_price_sub}${bands.length ? ". " + t.bands : ""}</p></div>
+        ${bands.length ? this._legend(used.filter((mode) => mode !== "normal").map((mode) => [t.mode[mode], `var(--m-${mode})`])) : ""}</div>${chartPrice}</div>
       <div class="card"><div class="head"><div><h2>${t.chart_power}</h2><p class="desc">${t.chart_power_sub}</p></div>
         ${this._legend([[t.pv, "var(--pv)"], [t.house, "var(--load)"], [t.grid_plan, "var(--grid)"]], true)}</div>${chartPower}</div>
       <div class="card"><div class="head"><div><h2>${t.chart_soc}</h2><p class="desc">${t.chart_soc_sub}</p></div>
@@ -533,8 +541,16 @@ class EosCockpitPanel extends HTMLElement {
 
   _bottom(x) {
     const t = this.t;
-    const rows = x.segments.map((seg) => `<tr><td>${this._when(seg.start, x)} – ${this._when(seg.end, x, seg.start)}</td>
-      <td><i class="swatch" style="background:var(--m-${seg.mode})"></i>${t.mode[seg.mode] || seg.mode}</td><td class="num">${this._span(seg.end - seg.start)}</td></tr>`).join("");
+    const priced = x.fc.filter((r) => r.price != null);
+    const rows = x.segments.map((seg) => {
+      const inside = priced.filter((r) => r.t >= seg.start && r.t < seg.end);
+      const after = priced.filter((r) => r.t >= seg.end && r.t < x.planEnd);
+      const avg = inside.length ? inside.reduce((sum, r) => sum + r.price, 0) / inside.length : null;
+      const later = seg.mode !== "normal" && after.length ? `<div class="muted" style="font-size:12px">${t.later} ${this._num(Math.max(...after.map((r) => r.price)), 1)} ct</div>` : "";
+      return `<tr><td>${this._when(seg.start, x)} – ${this._when(seg.end, x, seg.start)}</td>
+      <td><i class="swatch" style="background:var(--m-${seg.mode})"></i>${t.mode[seg.mode] || seg.mode}</td>
+      <td class="num">${avg == null ? "–" : this._num(avg, 1) + " ct"}${later}</td><td class="num">${this._span(seg.end - seg.start)}</td></tr>`;
+    }).join("");
     const byTime = new Map(x.plan.map((r) => [r.t, r]));
     const hours = x.fc.filter((r) => r.t + HOUR > x.now && r.t < x.planEnd && new Date(r.t).getMinutes() === 0).map((r) => {
       const p = byTime.get(r.t) || {};
@@ -543,7 +559,7 @@ class EosCockpitPanel extends HTMLElement {
     }).join("");
     return `<div class="bottom">
       <div class="card"><div class="head"><h2>${t.schedule}</h2></div>
-        <table><thead><tr><th>${t.time}</th><th>${t.mode_col}</th><th class="num">${t.duration}</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <table><thead><tr><th>${t.time}</th><th>${t.mode_col}</th><th class="num">${t.avg_price}</th><th class="num">${t.duration}</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="card"><details><summary>${t.table}</summary><div class="scroll"><table><thead><tr><th>${t.time}</th><th class="num">${t.price} ct</th>
         <th class="num">${t.pv} kW</th><th class="num">${t.load} kW</th><th class="num">${t.soc} %</th><th>${t.mode_col}</th></tr></thead><tbody>${hours}</tbody></table></div></details></div>
     </div>`;

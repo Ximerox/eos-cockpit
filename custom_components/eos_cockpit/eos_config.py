@@ -11,6 +11,10 @@ K_PLANES, K_PV_PROVIDER = "planes", "pv_provider"
 K_PRICE, K_TOKEN, K_FIXED_CT = "price_provider", "tibber_token", "fixed_price_ct"
 K_FEED_IN_CT, K_YEAR_KWH, K_WEATHER = "feed_in_ct", "year_kwh", "weather_provider"
 K_CAPACITY_KWH, K_MIN_SOC, K_MAX_SOC = "capacity_kwh", "min_soc", "max_soc"
+# Efficiencies in percent. EOS takes them from the battery profile when they are not set.
+K_CHARGE_EFF, K_DISCHARGE_EFF = "charge_efficiency_pct", "discharge_efficiency_pct"
+EFFICIENCIES = ((K_CHARGE_EFF, "charge_efficiency", "effective_charging_efficiency"),
+                (K_DISCHARGE_EFF, "discharge_efficiency", "effective_discharging_efficiency"))
 K_RESOURCE, K_CHARGE_W, K_DISCHARGE_W = "resource_id", "max_charge_w", "max_discharge_w"
 
 PRICE_TIBBER, PRICE_FIXED = "tibber", "fixed"
@@ -122,6 +126,9 @@ def _battery_writes(values: dict, config: dict) -> list[tuple[str, object]]:
     profile = {"nominal_capacity_wh": round(float(values[K_CAPACITY_KWH]) * 1000),
                "max_charge_power_w": float(values[K_CHARGE_W]),
                "max_discharge_power_w": float(values[K_DISCHARGE_W])}
+    for key, target, _ in EFFICIENCIES:
+        if values.get(key) is not None:
+            profile[target] = round(float(values[key]) / 100, 4)
     limits = {"min_soc_percentage": int(values.get(K_MIN_SOC, 10)), "max_soc_percentage": int(values.get(K_MAX_SOC, 100))}
     out: list[tuple[str, object]] = []
     batteries = get(config, "devices/batteries") or {}
@@ -136,8 +143,12 @@ def _battery_writes(values: dict, config: dict) -> list[tuple[str, object]]:
                 "profile_adjustment": {"nominal_power_w": power, "max_ac_charge_power_w": profile["max_charge_power_w"]}}}))
         return out
     base = f"devices/batteries/{device}/"
+    effective = {target: get(config, base + source) for _, target, source in EFFICIENCIES}
     for key, value in profile.items():
-        if not same(get(config, base + "profile_adjustment/" + key), value):
+        current = get(config, base + "profile_adjustment/" + key)
+        if current is None and key in effective:  # not set: EOS uses the value of the profile
+            current = effective[key]
+        if not same(current, value):
             out.append((base + "profile_adjustment/" + key, value))
     for key, value in limits.items():
         if not same(get(config, base + key), value):
@@ -184,6 +195,10 @@ def read_values(config: dict, device: str | None = None) -> dict:
                                    (K_DISCHARGE_W, "max_discharge_power_w", 1)):
             if profile.get(source):
                 values[key] = round(profile[source] * scale, 3)
+        for key, target, source in EFFICIENCIES:
+            value = profile.get(target) or battery.get(source)
+            if value:
+                values[key] = round(value * 100, 1)
         for key, source in ((K_MIN_SOC, "min_soc_percentage"), (K_MAX_SOC, "max_soc_percentage")):
             if battery.get(source) is not None:
                 values[key] = battery[source]

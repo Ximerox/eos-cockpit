@@ -19,6 +19,8 @@
           "max_plan_age_min": "Plan is valid for at most",
           "reassert_min": "Repeat command after",
           "capacity_kwh": "Usable capacity",
+          "charge_efficiency_pct": "Charge efficiency",
+          "discharge_efficiency_pct": "Discharge efficiency",
           "min_soc": "Minimum state of charge",
           "max_soc": "Maximum state of charge"
         },
@@ -216,6 +218,8 @@
           "max_plan_age_min": "Plan is valid for at most",
           "reassert_min": "Repeat command after",
           "capacity_kwh": "Usable capacity",
+          "charge_efficiency_pct": "Charge efficiency",
+          "discharge_efficiency_pct": "Discharge efficiency",
           "min_soc": "Minimum state of charge",
           "max_soc": "Maximum state of charge"
         },
