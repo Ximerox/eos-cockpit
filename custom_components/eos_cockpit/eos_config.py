@@ -22,7 +22,8 @@ K_RESOURCE, K_CHARGE_W, K_DISCHARGE_W = "resource_id", "max_charge_w", "max_disc
 
 PRICE_TIBBER, PRICE_FIXED = "tibber", "fixed"
 PRICE_PROVIDERS = {PRICE_TIBBER: "ElecPriceTibber", PRICE_FIXED: "ElecPriceFixed"}
-PV_PROVIDERS = ("PVForecastAkkudoktor", "PVForecastForecastSolar")
+PV_SOLCAST = "PVForecastImport"  # the forecast is imported: this integration fetches it from Solcast
+PV_PROVIDERS = ("PVForecastAkkudoktor", "PVForecastForecastSolar", PV_SOLCAST)
 WEATHER_PROVIDERS = ("ClearOutside", "BrightSky", "OpenMeteo")
 TOKEN_PATH = "elecprice/tibber/access_token"
 
@@ -151,6 +152,8 @@ def _battery_writes(values: dict, config: dict) -> list[tuple[str, object]]:
         current = get(config, base + "profile_adjustment/" + key)
         if current is None and key in effective:  # not set: EOS uses the value of the profile
             current = effective[key]
+        if key in effective and current is not None and abs(float(current) - value) < 0.0006:
+            continue  # the dialog shows one decimal of a percent
         if not same(current, value):
             out.append((base + "profile_adjustment/" + key, value))
     for key, value in limits.items():

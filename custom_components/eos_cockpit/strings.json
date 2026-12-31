@@ -127,6 +127,14 @@
           "grid_positive_import": "Grid: a positive value means import",
           "battery_positive_charging": "Battery: a positive value means charging"
         }
+      },
+      "pv_solcast": {
+        "title": "Solcast",
+        "description": "API key and site id (resource id) are shown at toolkit.solcast.com.au. EOS Cockpit fetches the forecast every 3 hours (8 calls a day, 10 are free) and hands it to EOS. The key is stored in Home Assistant. Leave empty to keep the stored key.",
+        "data": {
+          "solcast_api_key": "API key",
+          "solcast_site_id": "Site id (resource id)"
+        }
       }
     },
     "error": {
@@ -148,7 +156,8 @@
     "pv_provider": {
       "options": {
         "PVForecastAkkudoktor": "Akkudoktor (no account)",
-        "PVForecastForecastSolar": "Forecast.Solar (no account)"
+        "PVForecastForecastSolar": "Forecast.Solar (no account)",
+        "PVForecastImport": "Solcast (own account, fetched by EOS Cockpit)"
       }
     },
     "price_provider": {
@@ -195,7 +204,10 @@
           "no_instruction": "No instruction for the battery",
           "soc_missing": "State of charge missing",
           "soc_invalid": "State of charge invalid",
-          "load_history_missing": "Consumption history missing"
+          "load_history_missing": "Consumption history missing",
+          "solcast_setup": "Solcast account missing",
+          "solcast_limit": "Solcast: daily limit reached",
+          "solcast_failed": "Solcast unreachable"
         }
       },
       "last_action": {
@@ -348,6 +360,14 @@
           "battery_power_entity": "Battery power",
           "grid_positive_import": "Grid: a positive value means import",
           "battery_positive_charging": "Battery: a positive value means charging"
+        }
+      },
+      "pv_solcast": {
+        "title": "Solcast",
+        "description": "API key and site id (resource id) are shown at toolkit.solcast.com.au. EOS Cockpit fetches the forecast every 3 hours (8 calls a day, 10 are free) and hands it to EOS. The key is stored in Home Assistant. Leave empty to keep the stored key.",
+        "data": {
+          "solcast_api_key": "API key",
+          "solcast_site_id": "Site id (resource id)"
         }
       }
     },

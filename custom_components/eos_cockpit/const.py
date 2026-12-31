@@ -18,6 +18,9 @@ CONF_LOAD_POWER = "load_power_entity"
 CONF_BATTERY_POWER = "battery_power_entity"
 CONF_GRID_IMPORT_POSITIVE = "grid_positive_import"
 CONF_BATTERY_CHARGE_POSITIVE = "battery_positive_charging"
+# Solcast is fetched by this integration, so its key is kept here (EOS would ask too often for the free plan).
+CONF_SOLCAST_KEY = "solcast_api_key"
+CONF_SOLCAST_SITE = "solcast_site_id"
 PANEL_URL = "eos-cockpit"
 STATIC_URL = "/eos_cockpit_static"
 FORECAST_KEYS = ("elecprice_marketprice_kwh", "pvforecast_ac_power", "loadforecast_power_w")

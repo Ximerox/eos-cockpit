@@ -127,6 +127,14 @@
           "grid_positive_import": "Netz: positiver Wert bedeutet Bezug",
           "battery_positive_charging": "Speicher: positiver Wert bedeutet Laden"
         }
+      },
+      "pv_solcast": {
+        "title": "Solcast",
+        "description": "API-Schlüssel und Anlagen-ID (Resource ID) stehen unter toolkit.solcast.com.au. EOS Cockpit ruft die Prognose alle 3 Stunden ab (8 Abrufe am Tag, frei sind 10) und gibt sie an EOS weiter. Der Schlüssel wird in Home Assistant gespeichert. Leer lassen, um den gespeicherten Schlüssel zu behalten.",
+        "data": {
+          "solcast_api_key": "API-Schlüssel",
+          "solcast_site_id": "Anlagen-ID (Resource ID)"
+        }
       }
     },
     "error": {
@@ -148,7 +156,8 @@
     "pv_provider": {
       "options": {
         "PVForecastAkkudoktor": "Akkudoktor (ohne Zugang)",
-        "PVForecastForecastSolar": "Forecast.Solar (ohne Zugang)"
+        "PVForecastForecastSolar": "Forecast.Solar (ohne Zugang)",
+        "PVForecastImport": "Solcast (eigener Zugang, Abruf durch EOS Cockpit)"
       }
     },
     "price_provider": {
@@ -195,7 +204,10 @@
           "no_instruction": "Kein Befehl für den Speicher",
           "soc_missing": "Ladestand fehlt",
           "soc_invalid": "Ladestand ungültig",
-          "load_history_missing": "Verbrauchsverlauf fehlt"
+          "load_history_missing": "Verbrauchsverlauf fehlt",
+          "solcast_setup": "Solcast-Zugang fehlt",
+          "solcast_limit": "Solcast: Tageslimit erreicht",
+          "solcast_failed": "Solcast nicht erreichbar"
         }
       },
       "last_action": {
@@ -348,6 +360,14 @@
           "battery_power_entity": "Speicherleistung",
           "grid_positive_import": "Netz: positiver Wert bedeutet Bezug",
           "battery_positive_charging": "Speicher: positiver Wert bedeutet Laden"
+        }
+      },
+      "pv_solcast": {
+        "title": "Solcast",
+        "description": "API-Schlüssel und Anlagen-ID (Resource ID) stehen unter toolkit.solcast.com.au. EOS Cockpit ruft die Prognose alle 3 Stunden ab (8 Abrufe am Tag, frei sind 10) und gibt sie an EOS weiter. Der Schlüssel wird in Home Assistant gespeichert. Leer lassen, um den gespeicherten Schlüssel zu behalten.",
+        "data": {
+          "solcast_api_key": "API-Schlüssel",
+          "solcast_site_id": "Anlagen-ID (Resource ID)"
         }
       }
     },

@@ -43,6 +43,8 @@ def payload(hass: HomeAssistant, coordinator) -> dict:
         "costs": solution.get("total_costs_amt"),
         "revenues": solution.get("total_revenues_amt"),
         "load_info": coordinator.load_info,
+        "sources": {"pv": coordinator.settings.get("pv_provider"), "load": coordinator.settings.get("load_source"),
+                    "solcast": coordinator.solcast_info, "eos_url": coordinator.settings.get("eos_url")},
         "losses_wh": solution.get("total_losses_energy_wh"),
         "battery": {"capacity_kwh": cfg.get(K_CAPACITY_KWH), "min_soc": cfg.get(K_MIN_SOC), "max_soc": cfg.get(K_MAX_SOC),
                     "max_charge_w": cfg.get(CONF_MAX_CHARGE_W), "max_discharge_w": cfg.get(CONF_MAX_DISCHARGE_W)},

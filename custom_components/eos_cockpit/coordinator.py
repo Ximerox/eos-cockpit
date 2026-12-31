@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+
+import aiohttp
 from datetime import timedelta
 
 from homeassistant.components.recorder import get_instance
@@ -10,15 +12,16 @@ from homeassistant.components.recorder.statistics import statistics_during_perio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from . import drivers
-from .const import (CONF_LOAD_POWER, CONF_DRIVER, CONF_DRIVER_OPTIONS, CONF_MAX_CHARGE_W, CONF_MAX_DISCHARGE_W,
+from . import drivers, solcast
+from .const import (CONF_SOLCAST_KEY, CONF_SOLCAST_SITE, CONF_LOAD_POWER, CONF_DRIVER, CONF_DRIVER_OPTIONS, CONF_MAX_CHARGE_W, CONF_MAX_DISCHARGE_W,
                     CONF_MAX_PLAN_AGE_MIN, CONF_REASSERT_MIN, CONF_RESOURCE, CONF_SOC, CONF_URL,
                     DEFAULT_MAX_PLAN_AGE_MIN, DEFAULT_REASSERT_MIN, DOMAIN, FORECAST_KEYS, UPDATE_INTERVAL_S)
 from .eos_client import EosClient, EosError
-from .eos_config import K_LOAD_SOURCE, LOAD_HISTORY
+from .eos_config import K_LOAD_SOURCE, K_PV_PROVIDER, LOAD_HISTORY, PV_SOLCAST
 from .load_forecast import forecast as load_forecast
 from .plan import Command, current_command, fallback, series
 
@@ -43,6 +46,9 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
         self._solution_id = None
         self._forecast = []
         self._load_pushed_at = None
+        self._solcast_store = Store(hass, 1, f"{DOMAIN}.solcast")
+        self._solcast = None  # the last answer of Solcast; kept over restarts to save calls
+        self._solcast_sent = False
         self.load_info = None  # what the last own load forecast was built from
 
     async def _push_soc(self) -> str | None:
@@ -70,7 +76,7 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
             if soc_problem:
                 problems.append(soc_problem)
             health = await self.client.health()
-            load_problem = await self._push_load()
+            load_problem = await self._push_load() or await self._push_solcast()
             if load_problem:
                 problems.append(load_problem)
             plan = await self.client.plan()
@@ -90,6 +96,54 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
         return {"command": command, "plan": plan or {}, "health": health, "problems": problems,
                 "solution": self._solution or {}, "forecast": self._forecast,
                 "series": series(self._solution, cfg[CONF_RESOURCE])}
+
+    @property
+    def solcast_info(self) -> dict | None:
+        state = self._solcast
+        if self.settings.get(K_PV_PROVIDER) != PV_SOLCAST or not state:
+            return None
+        forecast = state.get("forecast")
+        return {"fetched": state.get("fetched"), "error": None if state.get("ok", True) else state.get("error"),
+                "days": solcast.kwh_by_day(forecast, dt_util.DEFAULT_TIME_ZONE) if forecast else {}}
+
+    async def _push_solcast(self) -> str | None:
+        """Every 3 hours: the PV forecast from Solcast, handed to EOS. The answer is kept over restarts."""
+        cfg = self.settings
+        if cfg.get(K_PV_PROVIDER) != PV_SOLCAST:
+            return None
+        key, site = cfg.get(CONF_SOLCAST_KEY), cfg.get(CONF_SOLCAST_SITE)
+        if not key or not site:
+            return "solcast_setup"
+        if self._solcast is None:
+            self._solcast = await self._solcast_store.async_load() or {}
+        state, now = self._solcast, dt_util.utcnow()
+        attempt = dt_util.parse_datetime(state["attempt"]) if state.get("attempt") else None
+        if solcast.due(attempt, state.get("ok", True), now):
+            state["attempt"] = now.isoformat()
+            try:
+                async with async_get_clientsession(self.hass).get(
+                        solcast.URL.format(site=site), params=solcast.PARAMS,
+                        headers={"Authorization": f"Bearer {key}"}, timeout=aiohttp.ClientTimeout(total=30)) as answer:
+                    if answer.status == 429:
+                        raise PermissionError("limit")
+                    answer.raise_for_status()
+                    state["forecast"] = solcast.parse(await answer.json(content_type=None))
+                state.update(ok=True, error=None, fetched=now.isoformat())
+                self._solcast_sent = False
+            except PermissionError:
+                state.update(ok=False, error="limit")
+            except (aiohttp.ClientError, TimeoutError, ValueError) as error:
+                state.update(ok=False, error="failed")
+                _LOGGER.warning("Solcast: %s", type(error).__name__ if isinstance(error, aiohttp.ClientResponseError)
+                                else error)
+            await self._solcast_store.async_save(state)
+        fetched = dt_util.parse_datetime(state["fetched"]) if state.get("fetched") else None
+        if state.get("forecast") and fetched and not self._solcast_sent and now - fetched < solcast.MAX_AGE:
+            await self.client.import_prediction(PV_SOLCAST, solcast.eos_import(state["forecast"]))
+            self._solcast_sent = True
+        if state.get("ok", True):
+            return None
+        return "solcast_limit" if state.get("error") == "limit" else "solcast_failed"
 
     async def _push_load(self) -> str | None:
         """Once an hour: the load forecast from the measured history of the house, for three days."""

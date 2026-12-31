@@ -19,7 +19,8 @@ from .const import (CONF_BATTERY_CHARGE_POSITIVE, CONF_BATTERY_POWER, CONF_GRID_
                     CONF_MAX_PLAN_AGE_MIN, CONF_REASSERT_MIN, CONF_RESOURCE, CONF_SOC, CONF_URL,
                     DEFAULT_MAX_PLAN_AGE_MIN, DEFAULT_REASSERT_MIN, DEFAULT_URL, DOMAIN)
 from .eos_client import EosClient, EosError
-from .eos_config import (K_LOAD_SOURCE, LOAD_HISTORY, LOAD_PROFILE, K_CAPACITY_KWH, K_CHARGE_EFF, K_DISCHARGE_EFF, K_FEED_IN_CT, K_FIXED_CT, K_LAT, K_LON, K_MAX_SOC, K_MIN_SOC, K_PLANES,
+from .const import CONF_SOLCAST_KEY, CONF_SOLCAST_SITE
+from .eos_config import (PV_SOLCAST, K_LOAD_SOURCE, LOAD_HISTORY, LOAD_PROFILE, K_CAPACITY_KWH, K_CHARGE_EFF, K_DISCHARGE_EFF, K_FEED_IN_CT, K_FIXED_CT, K_LAT, K_LON, K_MAX_SOC, K_MIN_SOC, K_PLANES,
                          K_PRICE, K_PV_PROVIDER, K_TOKEN, K_WEATHER, K_YEAR_KWH, PRICE_FIXED, PRICE_PROVIDERS,
                          PRICE_TIBBER, PV_PROVIDERS, TOKEN_PATH, WEATHER_PROVIDERS, plan_writes, read_values)
 
@@ -93,6 +94,8 @@ class _Steps:
             self._planes.append(user_input)
             if not more:
                 self._values[K_PLANES] = self._planes
+                if self._values.get(K_PV_PROVIDER) == PV_SOLCAST:
+                    return await self.async_step_pv_solcast()
                 return await self._next("pv")
         index = len(self._planes)
         stored = self._values.get(K_PLANES) or []
@@ -110,6 +113,22 @@ class _Steps:
         fields[vol.Required(ADD_ANOTHER, default=index + 1 < len(stored))] = bool
         return self.async_show_form(step_id="pv", data_schema=vol.Schema(fields),
                                     description_placeholders={"number": str(index + 1)})
+
+    async def async_step_pv_solcast(self, user_input=None):
+        """Solcast is fetched by this integration, so the key is stored in Home Assistant."""
+        if user_input is not None:
+            key = (user_input.get(CONF_SOLCAST_KEY) or "").strip()
+            if key:  # empty keeps the stored key
+                self._values[CONF_SOLCAST_KEY] = key
+            self._values[CONF_SOLCAST_SITE] = user_input[CONF_SOLCAST_SITE].strip()
+            return await self._next("pv")
+        secret = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
+        key_field = vol.Optional if self._values.get(CONF_SOLCAST_KEY) else vol.Required
+        schema = vol.Schema({
+            key_field(CONF_SOLCAST_KEY): secret,
+            vol.Required(CONF_SOLCAST_SITE, **({"default": self._values[CONF_SOLCAST_SITE]}
+                                               if self._values.get(CONF_SOLCAST_SITE) else {})): str})
+        return self.async_show_form(step_id="pv_solcast", data_schema=schema)
 
     async def async_step_price(self, user_input=None):
         if user_input is not None:

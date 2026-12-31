@@ -55,3 +55,12 @@ Vorschau ohne Home Assistant: `python tests/preview/make_mock.py http://<eos>:85
     python tests/test_eos_config.py http://<eos>:8503
 
 Mit Adresse lesen die Tests nur von EOS.
+
+## Prognosen
+
+- **Last:** Standardprofil von EOS nach Jahresverbrauch oder aus dem gemessenen Verbrauch (Stundenmittel der letzten vier Wochen, zur Hälfte vom gleichen Wochentag). Die eigene Prognose wird stündlich an EOS übergeben (`LoadImport`).
+- **PV:** Akkudoktor, Forecast.Solar oder Solcast. Solcast ruft EOS Cockpit selbst ab, alle 3 Stunden (8 Abrufe am Tag, der freie Zugang erlaubt 10), und übergibt die Reihe an EOS (`PVForecastImport`). Die letzte Antwort bleibt über Neustarts erhalten.
+
+## Panel
+
+Drei Tabs: Übersicht (Kacheln, Energiefluss, Zeitleiste, Fahrplan), Prognose (Diagramme, Stundentabelle), Einstellungen (Steuerung, Trockenlauf, Datenquellen).

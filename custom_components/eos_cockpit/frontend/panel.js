@@ -8,7 +8,7 @@ const TEXT = {
     control: "Steuerung", dry_run: "Trockenlauf", on: "an", off: "aus",
     status: { ok: "In Ordnung", eos_unreachable: "EOS nicht erreichbar", no_plan: "Kein Plan", plan_stale: "Plan veraltet",
       plan_expired: "Plan abgelaufen", no_instruction: "Kein Befehl für den Speicher", soc_missing: "Ladestand fehlt",
-      soc_invalid: "Ladestand ungültig", load_history_missing: "Verbrauchsverlauf fehlt" },
+      soc_invalid: "Ladestand ungültig", load_history_missing: "Verbrauchsverlauf fehlt", solcast_setup: "Solcast-Zugang fehlt", solcast_limit: "Solcast: Tageslimit erreicht", solcast_failed: "Solcast nicht erreichbar" },
     mode: { normal: "Normalbetrieb", charge: "Netzladen", hold: "Entladen gesperrt", export: "Einspeisen aus Speicher" },
     soc: "Ladestand", price_now: "Strompreis jetzt", low: "Tief", high: "Hoch", at: "um",
     pv_today: "PV heute", measured: "gemessen", tomorrow: "morgen", forecast: "Prognose",
@@ -22,6 +22,14 @@ const TEXT = {
     solid: "gemessen", dashed: "Prognose oder Plan", grid_plan: "Netzbezug laut Plan", minimum: "Minimum",
     schedule: "Fahrplan", table: "Werte als Tabelle", time: "Zeit", price: "Preis", load: "Verbrauch",
     mode_col: "Betriebsart", duration: "Dauer", loading: "Daten werden geladen …",
+    tabs: { overview: "Übersicht", forecast: "Prognose", settings: "Einstellungen" },
+    timeline: "Was passiert wann?", timeline_price: "Strompreis: blass = günstig", timeline_dear: "kräftig = teuer", row_price: "Netzstrompreis", row_battery: "Speicher",
+    control_title: "Steuerung", control_desc: "Aus: EOS Cockpit zeigt den Plan nur an. An: der Plan wird ausgeführt.",
+    dry_desc: "An: Es wird nur protokolliert, was geschaltet würde. Aus: Die Anlage wird wirklich geschaltet.",
+    effect_now: "Wirkung jetzt", sources: "Datenquellen", src_pv: "PV-Prognose", src_load: "Lastprognose", src_eos: "EOS-Server", src_battery: "Speicher", src_driver: "Steuermodul",
+    load_history: "aus gemessenem Verbrauch", load_profile: "Standardprofil nach Jahresverbrauch", hours_history: "Stunden Verlauf", today: "heute", fetched: "abgerufen",
+    open_config: "Einstellungen ändern", config_hint: "Standort, PV, Strompreis, Verbrauch, Speicher, Messwerte und Steuerung stellst du im Dialog der Integration ein.",
+    drivers: { none: "keines (nur Anzeige)", script: "Eigene Skripte", victron_gx: "Victron GX" },
     avg_price: "Ø Preis", later: "danach bis", losses: "Verluste", bands: "Farbige Bänder: geplante Betriebsart",
     confirm_live: "Trockenlauf ausschalten? Solange die Steuerung an ist, schaltet EOS Cockpit dann wirklich deine Anlage.",
     confirm_control: "Steuerung einschalten? Ohne Trockenlauf schaltet EOS Cockpit dann wirklich deine Anlage.",
@@ -33,7 +41,7 @@ const TEXT = {
     control: "Control", dry_run: "Dry run", on: "on", off: "off",
     status: { ok: "OK", eos_unreachable: "EOS unreachable", no_plan: "No plan", plan_stale: "Plan stale",
       plan_expired: "Plan expired", no_instruction: "No instruction for the battery", soc_missing: "State of charge missing",
-      soc_invalid: "State of charge invalid", load_history_missing: "Consumption history missing" },
+      soc_invalid: "State of charge invalid", load_history_missing: "Consumption history missing", solcast_setup: "Solcast account missing", solcast_limit: "Solcast: daily limit reached", solcast_failed: "Solcast unreachable" },
     mode: { normal: "Normal operation", charge: "Grid charge", hold: "Discharge blocked", export: "Export from battery" },
     soc: "State of charge", price_now: "Price now", low: "Low", high: "High", at: "at",
     pv_today: "PV today", measured: "measured", tomorrow: "tomorrow", forecast: "Forecast",
@@ -47,6 +55,14 @@ const TEXT = {
     solid: "measured", dashed: "forecast or plan", grid_plan: "Grid import by plan", minimum: "Minimum",
     schedule: "Schedule", table: "Values as a table", time: "Time", price: "Price", load: "Consumption",
     mode_col: "Mode", duration: "Duration", loading: "Loading data …",
+    tabs: { overview: "Overview", forecast: "Forecast", settings: "Settings" },
+    timeline: "What happens when?", timeline_price: "Price: pale = cheap", timeline_dear: "strong = expensive", row_price: "Grid price", row_battery: "Battery",
+    control_title: "Control", control_desc: "Off: EOS Cockpit only shows the plan. On: the plan is carried out.",
+    dry_desc: "On: only logs what would be switched. Off: the system is really switched.",
+    effect_now: "Effect now", sources: "Data sources", src_pv: "PV forecast", src_load: "Load forecast", src_eos: "EOS server", src_battery: "Battery", src_driver: "Control module",
+    load_history: "from measured consumption", load_profile: "standard profile by yearly consumption", hours_history: "hours of history", today: "today", fetched: "fetched",
+    open_config: "Change settings", config_hint: "Location, PV, price, consumption, battery, measurements and control are set in the dialog of the integration.",
+    drivers: { none: "none (display only)", script: "Own scripts", victron_gx: "Victron GX" },
     avg_price: "Avg. price", later: "then up to", losses: "Losses", bands: "Coloured bands: planned mode",
     confirm_live: "Turn off the dry run? While control is on, EOS Cockpit then really switches your system.",
     confirm_control: "Turn on control? Without the dry run, EOS Cockpit then really switches your system.",
@@ -79,7 +95,27 @@ button.pill:hover { border-color:var(--ink2); }
 .dot.good { background:var(--good); } .dot.warn { background:var(--warn); } .dot.crit { background:var(--crit); }
 .muted { color:var(--ink2); }
 .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; min-width:0; }
-.top { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr); gap:16px; margin-bottom:16px; }
+nav { display:flex; gap:4px; margin:-4px 0 16px; border-bottom:1px solid var(--line); overflow-x:auto; }
+nav button { font:inherit; font-size:14px; font-weight:500; color:var(--ink2); background:none; border:0; border-bottom:2px solid transparent;
+  padding:10px 14px; margin-bottom:-1px; cursor:pointer; white-space:nowrap; }
+nav button:hover { color:var(--ink); }
+nav button[aria-selected="true"] { color:var(--ink); border-bottom-color:var(--primary-color,#257de0); }
+.stack { display:grid; gap:16px; }
+.timeline text { fill:var(--ink2); font-size:11.5px; font-variant-numeric:tabular-nums; }
+.timeline text.row { fill:var(--ink); font-size:12.5px; font-weight:500; } .timeline text.seg { fill:var(--ink); font-size:12px; font-weight:600; }
+.timeline text.day { fill:var(--ink); font-weight:600; }
+.timeline svg { display:block; width:100%; overflow:visible; }
+.ramp { width:44px; height:10px; border-radius:3px; background:linear-gradient(90deg,color-mix(in srgb,var(--price) 15%,transparent),var(--price)); display:inline-block; }
+.rows { display:grid; gap:0; } .rowline { display:flex; gap:16px; align-items:center; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--line); }
+.rowline:last-child { border-bottom:0; } .rowline b { font-weight:600; font-size:14px; } .rowline p { margin:2px 0 0; font-size:12.5px; color:var(--ink2); max-width:60ch; }
+.rowline .val { font-size:13.5px; text-align:right; } .rowline .val small { display:block; color:var(--ink2); font-size:12px; }
+button.sw { flex:none; width:46px; height:26px; border-radius:13px; border:1px solid var(--line); background:var(--line); position:relative; cursor:pointer; padding:0; }
+button.sw::after { content:""; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%; background:var(--card); box-shadow:0 1px 3px rgba(0,0,0,.3); transition:left .15s; }
+button.sw[aria-pressed="true"] { background:var(--primary-color,#257de0); border-color:var(--primary-color,#257de0); } button.sw[aria-pressed="true"]::after { left:22px; }
+button.cta { flex:none; white-space:nowrap; font:inherit; font-size:14px; font-weight:500; height:36px; padding:0 16px; border-radius:18px; border:0; cursor:pointer;
+  background:var(--primary-color,#257de0); color:var(--text-primary-color,#fff); }
+.two { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; align-items:start; }
+.top { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr); gap:16px; }
 .left { display:grid; gap:16px; align-content:start; min-width:0; }
 .hero .label, .tile .label, .card h2 { font-size:13px; font-weight:500; color:var(--ink2); margin:0; }
 .hero .value { font-size:48px; line-height:1.1; font-weight:600; letter-spacing:-.02em; margin:6px 0 8px; }
@@ -124,7 +160,7 @@ button.pill:hover { border-color:var(--ink2); }
 .tip div { display:flex; justify-content:space-between; gap:14px; align-items:center; line-height:1.6; }
 .tip div span:first-child { display:inline-flex; align-items:center; gap:6px; color:var(--ink2); }
 .tip div span:last-child { font-variant-numeric:tabular-nums; font-weight:500; }
-.bottom { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:16px; margin-top:16px; align-items:start; }
+
 table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
 th { text-align:left; font-weight:500; color:var(--ink2); padding:6px 8px 6px 0; border-bottom:1px solid var(--line); }
 td { padding:7px 8px 7px 0; border-bottom:1px solid var(--line); } tr:last-child td { border-bottom:0; }
@@ -304,6 +340,8 @@ class EosCockpitPanel extends HTMLElement {
     if (soc) soc.innerHTML = this._socTile(v);
     const pills = root.getElementById("pills");
     if (pills) pills.innerHTML = this._pills();
+    const controls = root.getElementById("controls");
+    if (controls) controls.innerHTML = this._controls();
   }
 
   /* ---------- derived numbers ---------- */
@@ -347,8 +385,6 @@ class EosCockpitPanel extends HTMLElement {
     return `
       <span class="pill"><i class="dot ${tone}"></i>${problem ? (t.status[problem] || problem) : t.status.ok}</span>
       <span class="pill muted">${d.generated_at ? `${t.plan_from} ${this._clock(+new Date(d.generated_at))}` : t.no_plan}</span>
-      <button class="pill" data-toggle="control" aria-pressed="${control}"><i class="dot ${control ? (dry ? "warn" : "good") : ""}"></i>${t.control}: ${control ? t.on : t.off}</button>
-      <button class="pill" data-toggle="dry_run" aria-pressed="${dry}"><i class="dot ${dry ? "warn" : ""}"></i>${t.dry_run}: ${dry ? t.on : t.off}</button>
       <span class="pill muted">${effect}</span>`;
   }
 
@@ -557,12 +593,78 @@ class EosCockpitPanel extends HTMLElement {
       return `<tr><td>${this._day(r.t)} ${this._clock(r.t)}</td><td class="num">${this._num(r.price, 1)}</td><td class="num">${this._num((r.pv || 0) / 1000, 2)}</td>
         <td class="num">${this._num((r.load || 0) / 1000, 2)}</td><td class="num">${p.soc == null ? "–" : this._num(p.soc)}</td><td>${p.mode ? t.mode[p.mode] : "–"}</td></tr>`;
     }).join("");
-    return `<div class="bottom">
-      <div class="card"><div class="head"><h2>${t.schedule}</h2></div>
-        <table><thead><tr><th>${t.time}</th><th>${t.mode_col}</th><th class="num">${t.avg_price}</th><th class="num">${t.duration}</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <div class="card"><details><summary>${t.table}</summary><div class="scroll"><table><thead><tr><th>${t.time}</th><th class="num">${t.price} ct</th>
-        <th class="num">${t.pv} kW</th><th class="num">${t.load} kW</th><th class="num">${t.soc} %</th><th>${t.mode_col}</th></tr></thead><tbody>${hours}</tbody></table></div></details></div>
-    </div>`;
+    return { schedule: `<div class="card"><div class="head"><h2>${t.schedule}</h2></div>
+        <table><thead><tr><th>${t.time}</th><th>${t.mode_col}</th><th class="num">${t.avg_price}</th><th class="num">${t.duration}</th></tr></thead><tbody>${rows}</tbody></table></div>`, table: `<div class="card"><details><summary>${t.table}</summary><div class="scroll"><table><thead><tr><th>${t.time}</th><th class="num">${t.price} ct</th>
+        <th class="num">${t.pv} kW</th><th class="num">${t.load} kW</th><th class="num">${t.soc} %</th><th>${t.mode_col}</th></tr></thead><tbody>${hours}</tbody></table></div></details></div>` };
+  }
+
+  /* Price as a strip (one hue, pale to strong) above the planned mode, on one time axis. */
+  _timeline(x) {
+    const t = this.t, W = Math.max(320, this._chartWidth), L = 0, R = 0;
+    const t0 = Math.floor((x.now - HOUR) / HOUR) * HOUR, t1 = x.planEnd;
+    const px = (ms) => L + (Math.max(t0, Math.min(t1, ms)) - t0) / (t1 - t0) * (W - L - R);
+    const cells = x.fc.filter((r) => r.price != null && r.t + 900e3 > t0 && r.t < t1);
+    const low = Math.min(...cells.map((r) => r.price)), high = Math.max(...cells.map((r) => r.price));
+    let svg = `<text class="row" x="0" y="11">${t.row_price}</text>`;
+    for (const r of cells) {
+      const a = px(r.t), b = px(r.t + 900e3);
+      svg += `<rect x="${a.toFixed(1)}" y="18" width="${Math.max(1, b - a - 1).toFixed(1)}" height="16" rx="2" fill="var(--price)" opacity="${(0.15 + 0.85 * (high > low ? (r.price - low) / (high - low) : 0.5)).toFixed(2)}"><title>${this._day(r.t)} ${this._clock(r.t)}: ${this._num(r.price, 1)} ct/kWh</title></rect>`;
+    }
+    svg += `<text class="row" x="0" y="57">${t.row_battery}</text>`;
+    for (const seg of x.segments) {
+      const a = px(seg.start), b = px(seg.end);
+      if (b - a < 1) continue;
+      svg += `<rect x="${(a + 1).toFixed(1)}" y="64" width="${Math.max(1, b - a - 2).toFixed(1)}" height="30" rx="6" fill="var(--m-${seg.mode})" opacity="${seg.mode === "normal" ? 0.4 : 0.6}"><title>${t.mode[seg.mode]} ${this._clock(seg.start)}–${this._clock(seg.end)}</title></rect>`;
+      if (b - a > 150) svg += `<text class="seg" x="${(a + 12).toFixed(1)}" y="83">${t.mode[seg.mode]}</text>`;
+    }
+    const every = W < 620 ? 4 : 2;
+    for (let ms = Math.ceil(t0 / HOUR) * HOUR; ms < t1; ms += HOUR) {
+      const hour = new Date(ms).getHours();
+      if (hour === 0) svg += `<line x1="${px(ms).toFixed(1)}" x2="${px(ms).toFixed(1)}" y1="14" y2="100" stroke="var(--ink2)" stroke-opacity=".5"/>${Math.abs(px(ms) - px(x.now)) < 90 ? "" : px(ms) > W - 90 ? `<text class="day" x="${(px(ms) - 5).toFixed(1)}" y="128" text-anchor="end">${this._day(ms)}</text>` : `<text class="day" x="${(px(ms) + 5).toFixed(1)}" y="128">${this._day(ms)}</text>`}`;
+      if (hour % every === 0) svg += `<text x="${px(ms).toFixed(1)}" y="113" text-anchor="middle">${String(hour).padStart(2, "0")}</text>`;
+    }
+    const nx = px(x.now);
+    svg += `<line x1="${nx.toFixed(1)}" x2="${nx.toFixed(1)}" y1="12" y2="100" stroke="var(--ink)" stroke-width="1.5"/><text class="day" x="${(nx + 5).toFixed(1)}" y="128">${t.now}</text>`;
+    const used = MODES.filter((mode) => x.segments.some((seg) => seg.mode === mode));
+    return `<div class="card timeline"><div class="head"><h2>${t.timeline}</h2>
+      <div class="legend"><span><i class="ramp"></i>${t.timeline_price} (${this._num(low, 1)} ct), ${t.timeline_dear} (${this._num(high, 1)} ct)</span>
+      ${used.map((mode) => `<span><i class="swatch" style="background:var(--m-${mode});margin:0"></i>${t.mode[mode]}</span>`).join("")}</div></div>
+      <svg viewBox="0 0 ${W} 134" height="134" role="img" aria-label="${t.timeline}">${svg}</svg></div>`;
+  }
+
+  _controls() {
+    const d = this._data, t = this.t, e = d.entities;
+    const control = e.control ? this._hass.states[e.control]?.state === "on" : d.control;
+    const dry = e.dry_run ? this._hass.states[e.dry_run]?.state === "on" : d.dry_run;
+    const effect = !control ? t.idle : dry ? t.simulated : t.live;
+    const tone = !control ? "" : dry ? "warn" : "good";
+    return `<div class="rowline"><div><b>${t.control}</b><p>${t.control_desc}</p></div><button class="sw" data-toggle="control" aria-pressed="${control}" aria-label="${t.control}"></button></div>
+      <div class="rowline"><div><b>${t.dry_run}</b><p>${t.dry_desc}</p></div><button class="sw" data-toggle="dry_run" aria-pressed="${dry}" aria-label="${t.dry_run}"></button></div>
+      <div class="rowline"><div><b>${t.effect_now}</b></div><span class="pill"><i class="dot ${tone}"></i>${effect}</span></div>`;
+  }
+
+  _settings() {
+    const d = this._data, t = this.t, src = d.sources || {}, b = d.battery;
+    const pvName = { PVForecastAkkudoktor: "Akkudoktor", PVForecastForecastSolar: "Forecast.Solar", PVForecastImport: "Solcast" }[src.pv] || src.pv || "–";
+    let pvNote = "";
+    if (src.solcast) {
+      const today = new Date(); const key = (offset) => { const day = new Date(today); day.setDate(day.getDate() + offset); return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`; };
+      const days = src.solcast.days || {};
+      pvNote = src.solcast.error ? t.status["solcast_" + src.solcast.error] || src.solcast.error
+        : `${src.solcast.fetched ? `${t.fetched} ${this._clock(+new Date(src.solcast.fetched))}` : ""}${days[key(1)] != null ? ` · ${t.tomorrow} ${this._num(days[key(1)], 1)} kWh` : ""}`;
+    }
+    const loadNote = src.load === "history" && d.load_info ? `${this._num(d.load_info.hours)} ${t.hours_history} · ${t.today} ${this._num(d.load_info.kwh_per_day, 1)} kWh` : "";
+    const row = (name, value, note) => `<div class="rowline"><b>${name}</b><div class="val">${value}${note ? `<small>${note}</small>` : ""}</div></div>`;
+    return `<div class="two">
+      <div class="card"><div class="head"><h2>${t.control_title}</h2></div><div class="rows" id="controls">${this._controls()}</div></div>
+      <div class="card"><div class="head"><h2>${t.sources}</h2></div><div class="rows">
+        ${row(t.src_pv, pvName, pvNote)}
+        ${row(t.src_load, src.load === "history" ? t.load_history : t.load_profile, loadNote)}
+        ${row(t.src_battery, `${this._num(b.capacity_kwh, 1)} kWh`, `${this._num(b.min_soc)}–${this._num(b.max_soc)} % · ${this._power(b.max_charge_w)} / ${this._power(b.max_discharge_w)}`)}
+        ${row(t.src_driver, t.drivers[d.driver] || d.driver || "–")}
+        ${row(t.src_eos, src.eos_url || "–")}
+        <div class="rowline"><p>${t.config_hint}</p><button class="cta" data-nav="/config/integrations/integration/eos_cockpit">${t.open_config}</button></div>
+      </div></div></div>`;
   }
 
   _render() {
@@ -580,12 +682,18 @@ class EosCockpitPanel extends HTMLElement {
     this._chartWidth = wrapWidth - 42;
     this._charts = {};
     const x = this._derive(), v = this._liveValues();
+    const tab = this._tab || "overview";
+    let body;
+    if (tab === "forecast") body = `${this._chartsHtml(x)}${this._bottom(x).table}`;
+    else if (tab === "settings") body = this._settings();
+    else body = `<div class="top"><div class="left">${this._hero(x)}<div class="tiles">${this._tiles(x, v)}</div></div>
+        <div class="card flow"><div class="head"><h2>${t.flow}</h2></div><div id="flow">${this._flow(v)}</div></div></div>
+      ${this._timeline(x)}${this._bottom(x).schedule}`;
     root.innerHTML = `<style>${STYLE}</style><div class="wrap">
       <header>${menu}<h1>${t.title}</h1><div id="pills" style="display:contents">${this._pills()}</div></header>
-      <div class="top"><div class="left">${this._hero(x)}<div class="tiles">${this._tiles(x, v)}</div></div>
-        <div class="card flow"><div class="head"><h2>${t.flow}</h2></div><div id="flow">${this._flow(v)}</div></div></div>
-      ${this._chartsHtml(x)}${this._bottom(x)}</div>`;
-    if (open) root.querySelector("details").open = true;
+      <nav role="tablist">${["overview", "forecast", "settings"].map((name) => `<button role="tab" data-tab="${name}" aria-selected="${name === tab}">${t.tabs[name]}</button>`).join("")}</nav>
+      <div class="stack">${body}</div></div>`;
+    if (open && root.querySelector("details")) root.querySelector("details").open = true;
     this._liveKey = "";
     this._wire();
   }
@@ -599,6 +707,10 @@ class EosCockpitPanel extends HTMLElement {
       root.addEventListener("click", (event) => {
         const button = event.target.closest("[data-toggle]");
         if (button) this._toggle(button.dataset.toggle);
+        const tab = event.target.closest("[data-tab]");
+        if (tab) { this._tab = tab.dataset.tab; this._render(); }
+        const nav = event.target.closest("[data-nav]");
+        if (nav) { history.pushState(null, "", nav.dataset.nav); window.dispatchEvent(new CustomEvent("location-changed")); }
       });
       root.addEventListener("pointermove", (event) => this._hover(event));
       this.addEventListener("mouseleave", () => this._hover(null));
