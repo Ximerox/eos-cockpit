@@ -1,0 +1,45 @@
+"""Thin client for the REST API of Akkudoktor EOS (0.5.x)."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime
+
+import aiohttp
+
+
+class EosError(Exception):
+    """EOS could not be reached or refused the request."""
+
+
+class EosClient:
+    def __init__(self, session: aiohttp.ClientSession, url: str) -> None:
+        self._session = session
+        self._url = url.rstrip("/")
+
+    async def _request(self, method: str, path: str, *, params=None, json=None, timeout: float = 20):
+        try:
+            async with self._session.request(method, self._url + path, params=params, json=json,
+                                             timeout=aiohttp.ClientTimeout(total=timeout)) as response:
+                if response.status >= 400:
+                    detail = (await response.text())[:300]
+                    raise EosError(f"{method} {path}: HTTP {response.status} {detail}")
+                return await response.json(content_type=None)
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
+            raise EosError(f"{method} {path}: {error}") from error
+
+    async def health(self) -> dict:
+        return await self._request("GET", "/v1/health", timeout=10)
+
+    async def config(self) -> dict:
+        return await self._request("GET", "/v1/config")
+
+    async def plan(self) -> dict:
+        return await self._request("GET", "/v1/energy-management/plan")
+
+    async def solution(self) -> dict:
+        return await self._request("GET", "/v1/energy-management/optimization/solution", timeout=30)
+
+    async def put_measurement(self, key: str, value: float, when: datetime) -> None:
+        await self._request("PUT", "/v1/measurement/value",
+                            params={"datetime": when.isoformat(), "key": key, "value": str(value)})

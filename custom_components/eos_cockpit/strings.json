@@ -1,0 +1,171 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "EOS server",
+        "description": "Address of your Akkudoktor EOS server. The default fits the EOS add-on.",
+        "data": {
+          "eos_url": "Address"
+        }
+      },
+      "battery": {
+        "title": "Battery",
+        "description": "Which battery of EOS is controlled and where its state of charge comes from. The power values are taken from EOS.",
+        "data": {
+          "resource_id": "Battery in EOS",
+          "soc_entity": "State of charge (%)",
+          "max_charge_w": "Maximum charge power",
+          "max_discharge_w": "Maximum discharge power",
+          "max_plan_age_min": "Plan is valid for at most",
+          "reassert_min": "Repeat command after"
+        },
+        "data_description": {
+          "soc_entity": "Reported to EOS every minute.",
+          "max_charge_w": "100 % in a charge command of EOS equals this power.",
+          "max_plan_age_min": "With an older plan the system returns to normal operation.",
+          "reassert_min": "The command is sent again after this time, also without a change."
+        }
+      },
+      "driver": {
+        "title": "Control",
+        "description": "How commands reach the system. Nothing is controlled until you turn on the switch \"Control by EOS\".",
+        "data": {
+          "driver": "Module"
+        }
+      },
+      "driver_options": {
+        "title": "Module settings",
+        "description": "Scripts receive the variables mode, power_w (also power), factor, eos_mode and minutes (also dauer). A mode without a script runs the script for normal operation.",
+        "data": {
+          "script_normal": "Script normal operation",
+          "script_charge": "Script grid charge",
+          "script_hold": "Script block discharge",
+          "script_export": "Script export from battery",
+          "discharge_limit": "Discharge limit (W)",
+          "charge_current": "Charge current limit (A)",
+          "battery_voltage": "Battery voltage",
+          "schedule_days": "Scheduled charge: days",
+          "schedule_start": "Scheduled charge: start",
+          "schedule_duration": "Scheduled charge: duration",
+          "schedule_soc": "Scheduled charge: target state of charge",
+          "release_discharge_w": "Discharge limit in normal operation (W, -1 = none)",
+          "release_charge_a": "Charge current in normal operation (A)",
+          "charge_target_soc": "Target state of charge for grid charge (%)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "EOS does not answer at this address."
+    },
+    "abort": {
+      "single_instance_allowed": "EOS Cockpit is already set up."
+    }
+  },
+  "selector": {
+    "driver": {
+      "options": {
+        "none": "Display only",
+        "script": "Your own scripts (any hardware)",
+        "victron_gx": "Victron GX (ESS) through HA entities"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "normal": "Normal",
+          "charge": "Grid charge",
+          "hold": "Discharge blocked",
+          "export": "Export from battery"
+        }
+      },
+      "target_power": {
+        "name": "Target power"
+      },
+      "next_change": {
+        "name": "Next change"
+      },
+      "plan_generated": {
+        "name": "Plan generated"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "ok": "OK",
+          "eos_unreachable": "EOS unreachable",
+          "no_plan": "No plan",
+          "plan_stale": "Plan stale",
+          "plan_expired": "Plan expired",
+          "no_instruction": "No instruction for the battery",
+          "soc_missing": "State of charge missing",
+          "soc_invalid": "State of charge invalid"
+        }
+      },
+      "last_action": {
+        "name": "Last action"
+      },
+      "forecast": {
+        "name": "Plan series"
+      }
+    },
+    "switch": {
+      "control": {
+        "name": "Control by EOS"
+      },
+      "dry_run": {
+        "name": "Dry run"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "battery": {
+        "title": "Battery",
+        "description": "Which battery of EOS is controlled and where its state of charge comes from. The power values are taken from EOS.",
+        "data": {
+          "resource_id": "Battery in EOS",
+          "soc_entity": "State of charge (%)",
+          "max_charge_w": "Maximum charge power",
+          "max_discharge_w": "Maximum discharge power",
+          "max_plan_age_min": "Plan is valid for at most",
+          "reassert_min": "Repeat command after"
+        },
+        "data_description": {
+          "soc_entity": "Reported to EOS every minute.",
+          "max_charge_w": "100 % in a charge command of EOS equals this power.",
+          "max_plan_age_min": "With an older plan the system returns to normal operation.",
+          "reassert_min": "The command is sent again after this time, also without a change."
+        }
+      },
+      "driver": {
+        "title": "Control",
+        "description": "How commands reach the system. Nothing is controlled until you turn on the switch \"Control by EOS\".",
+        "data": {
+          "driver": "Module"
+        }
+      },
+      "driver_options": {
+        "title": "Module settings",
+        "description": "Scripts receive the variables mode, power_w (also power), factor, eos_mode and minutes (also dauer). A mode without a script runs the script for normal operation.",
+        "data": {
+          "script_normal": "Script normal operation",
+          "script_charge": "Script grid charge",
+          "script_hold": "Script block discharge",
+          "script_export": "Script export from battery",
+          "discharge_limit": "Discharge limit (W)",
+          "charge_current": "Charge current limit (A)",
+          "battery_voltage": "Battery voltage",
+          "schedule_days": "Scheduled charge: days",
+          "schedule_start": "Scheduled charge: start",
+          "schedule_duration": "Scheduled charge: duration",
+          "schedule_soc": "Scheduled charge: target state of charge",
+          "release_discharge_w": "Discharge limit in normal operation (W, -1 = none)",
+          "release_charge_a": "Charge current in normal operation (A)",
+          "charge_target_soc": "Target state of charge for grid charge (%)"
+        }
+      }
+    }
+  }
+}

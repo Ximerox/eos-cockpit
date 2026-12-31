@@ -1,0 +1,13 @@
+{
+  "domain": "eos_cockpit",
+  "name": "EOS Cockpit",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/Akkudoktor-EOS/EOS",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

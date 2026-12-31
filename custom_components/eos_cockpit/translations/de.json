@@ -1,0 +1,171 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "EOS-Server",
+        "description": "Adresse deines Akkudoktor-EOS-Servers. Beim EOS-Add-on passt die Vorgabe.",
+        "data": {
+          "eos_url": "Adresse"
+        }
+      },
+      "battery": {
+        "title": "Speicher",
+        "description": "Welcher Speicher aus EOS gesteuert wird und woher sein Ladestand kommt. Die Leistungen sind aus EOS vorbelegt.",
+        "data": {
+          "resource_id": "Speicher in EOS",
+          "soc_entity": "Ladestand (%)",
+          "max_charge_w": "Maximale Ladeleistung",
+          "max_discharge_w": "Maximale Entladeleistung",
+          "max_plan_age_min": "Plan gilt höchstens",
+          "reassert_min": "Befehl wiederholen nach"
+        },
+        "data_description": {
+          "soc_entity": "Wird jede Minute an EOS gemeldet.",
+          "max_charge_w": "100 % in einem Ladebefehl von EOS entsprechen dieser Leistung.",
+          "max_plan_age_min": "Ist der Plan älter, geht die Anlage in den Normalbetrieb.",
+          "reassert_min": "Auch ohne Änderung wird der Befehl nach dieser Zeit erneut gesendet."
+        }
+      },
+      "driver": {
+        "title": "Steuerung",
+        "description": "Wie die Befehle zur Anlage kommen. Gesteuert wird erst, wenn du den Schalter „Steuerung durch EOS“ einschaltest.",
+        "data": {
+          "driver": "Modul"
+        }
+      },
+      "driver_options": {
+        "title": "Einstellungen des Moduls",
+        "description": "Skripte erhalten die Variablen mode, power_w (auch power), factor, eos_mode und minutes (auch dauer). Fehlt ein Skript für eine Betriebsart, läuft das Skript für Normalbetrieb.",
+        "data": {
+          "script_normal": "Skript Normalbetrieb",
+          "script_charge": "Skript Netzladen",
+          "script_hold": "Skript Entladen sperren",
+          "script_export": "Skript Einspeisen aus dem Speicher",
+          "discharge_limit": "Entladegrenze (W)",
+          "charge_current": "Ladestrom-Grenze (A)",
+          "battery_voltage": "Batteriespannung",
+          "schedule_days": "Ladeplan: Tage",
+          "schedule_start": "Ladeplan: Startzeit",
+          "schedule_duration": "Ladeplan: Dauer",
+          "schedule_soc": "Ladeplan: Ziel-Ladestand",
+          "release_discharge_w": "Entladegrenze im Normalbetrieb (W, -1 = keine)",
+          "release_charge_a": "Ladestrom im Normalbetrieb (A)",
+          "charge_target_soc": "Ziel-Ladestand beim Netzladen (%)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "EOS antwortet unter dieser Adresse nicht."
+    },
+    "abort": {
+      "single_instance_allowed": "EOS Cockpit ist schon eingerichtet."
+    }
+  },
+  "selector": {
+    "driver": {
+      "options": {
+        "none": "Nur anzeigen",
+        "script": "Eigene Skripte (jede Hardware)",
+        "victron_gx": "Victron GX (ESS) über HA-Entitäten"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "mode": {
+        "name": "Betriebsart",
+        "state": {
+          "normal": "Normalbetrieb",
+          "charge": "Netzladen",
+          "hold": "Entladen gesperrt",
+          "export": "Einspeisen aus Speicher"
+        }
+      },
+      "target_power": {
+        "name": "Soll-Leistung"
+      },
+      "next_change": {
+        "name": "Nächster Wechsel"
+      },
+      "plan_generated": {
+        "name": "Plan erstellt"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "ok": "In Ordnung",
+          "eos_unreachable": "EOS nicht erreichbar",
+          "no_plan": "Kein Plan",
+          "plan_stale": "Plan veraltet",
+          "plan_expired": "Plan abgelaufen",
+          "no_instruction": "Kein Befehl für den Speicher",
+          "soc_missing": "Ladestand fehlt",
+          "soc_invalid": "Ladestand ungültig"
+        }
+      },
+      "last_action": {
+        "name": "Letzte Aktion"
+      },
+      "forecast": {
+        "name": "Planverlauf"
+      }
+    },
+    "switch": {
+      "control": {
+        "name": "Steuerung durch EOS"
+      },
+      "dry_run": {
+        "name": "Trockenlauf"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "battery": {
+        "title": "Speicher",
+        "description": "Welcher Speicher aus EOS gesteuert wird und woher sein Ladestand kommt. Die Leistungen sind aus EOS vorbelegt.",
+        "data": {
+          "resource_id": "Speicher in EOS",
+          "soc_entity": "Ladestand (%)",
+          "max_charge_w": "Maximale Ladeleistung",
+          "max_discharge_w": "Maximale Entladeleistung",
+          "max_plan_age_min": "Plan gilt höchstens",
+          "reassert_min": "Befehl wiederholen nach"
+        },
+        "data_description": {
+          "soc_entity": "Wird jede Minute an EOS gemeldet.",
+          "max_charge_w": "100 % in einem Ladebefehl von EOS entsprechen dieser Leistung.",
+          "max_plan_age_min": "Ist der Plan älter, geht die Anlage in den Normalbetrieb.",
+          "reassert_min": "Auch ohne Änderung wird der Befehl nach dieser Zeit erneut gesendet."
+        }
+      },
+      "driver": {
+        "title": "Steuerung",
+        "description": "Wie die Befehle zur Anlage kommen. Gesteuert wird erst, wenn du den Schalter „Steuerung durch EOS“ einschaltest.",
+        "data": {
+          "driver": "Modul"
+        }
+      },
+      "driver_options": {
+        "title": "Einstellungen des Moduls",
+        "description": "Skripte erhalten die Variablen mode, power_w (auch power), factor, eos_mode und minutes (auch dauer). Fehlt ein Skript für eine Betriebsart, läuft das Skript für Normalbetrieb.",
+        "data": {
+          "script_normal": "Skript Normalbetrieb",
+          "script_charge": "Skript Netzladen",
+          "script_hold": "Skript Entladen sperren",
+          "script_export": "Skript Einspeisen aus dem Speicher",
+          "discharge_limit": "Entladegrenze (W)",
+          "charge_current": "Ladestrom-Grenze (A)",
+          "battery_voltage": "Batteriespannung",
+          "schedule_days": "Ladeplan: Tage",
+          "schedule_start": "Ladeplan: Startzeit",
+          "schedule_duration": "Ladeplan: Dauer",
+          "schedule_soc": "Ladeplan: Ziel-Ladestand",
+          "release_discharge_w": "Entladegrenze im Normalbetrieb (W, -1 = keine)",
+          "release_charge_a": "Ladestrom im Normalbetrieb (A)",
+          "charge_target_soc": "Ziel-Ladestand beim Netzladen (%)"
+        }
+      }
+    }
+  }
+}

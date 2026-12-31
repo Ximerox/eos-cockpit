@@ -1,0 +1,4 @@
+backup/
+AENDERUNGEN.md
+__pycache__/
+*.pyc

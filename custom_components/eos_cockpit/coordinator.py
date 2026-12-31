@@ -1,0 +1,112 @@
+"""Polls EOS, feeds it the state of charge and carries the plan out."""
+
+from __future__ import annotations
+
+import logging
+from datetime import timedelta
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
+
+from . import drivers
+from .const import (CONF_DRIVER, CONF_DRIVER_OPTIONS, CONF_MAX_CHARGE_W, CONF_MAX_DISCHARGE_W,
+                    CONF_MAX_PLAN_AGE_MIN, CONF_REASSERT_MIN, CONF_RESOURCE, CONF_SOC, CONF_URL,
+                    DEFAULT_MAX_PLAN_AGE_MIN, DEFAULT_REASSERT_MIN, DOMAIN, UPDATE_INTERVAL_S)
+from .eos_client import EosClient, EosError
+from .plan import Command, current_command, fallback, series
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class EosCoordinator(DataUpdateCoordinator[dict]):
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        super().__init__(hass, _LOGGER, name=DOMAIN, config_entry=entry,
+                         update_interval=timedelta(seconds=UPDATE_INTERVAL_S))
+        self.settings = {**entry.data, **entry.options}
+        self.client = EosClient(async_get_clientsession(hass), self.settings[CONF_URL])
+        self.driver = drivers.create(hass, self.settings.get(CONF_DRIVER, "none"),
+                                     self.settings.get(CONF_DRIVER_OPTIONS))
+        self.control = False  # set by the switch entities
+        self.dry_run = True
+        self.last_action = "none"
+        self.last_action_at = None
+        self._applied = None
+        self._applied_at = None
+        self._solution = None
+        self._solution_id = None
+
+    async def _push_soc(self) -> str | None:
+        """Give EOS the state of charge; EOS plans with an empty battery without it."""
+        state = self.hass.states.get(self.settings.get(CONF_SOC, ""))
+        if state is None:
+            return "soc_missing"
+        try:
+            percent = float(state.state)
+        except ValueError:
+            return "soc_invalid"  # also unknown and unavailable
+        if not 0 <= percent <= 100:
+            return "soc_invalid"
+        # Stamped with now: a sensor that reports only changes (a full battery) is still current.
+        await self.client.put_measurement(f"{self.settings[CONF_RESOURCE]}-soc-factor",
+                                          round(percent / 100, 4), dt_util.now())
+        return None
+
+    async def _async_update_data(self) -> dict:
+        now = dt_util.utcnow()
+        cfg = self.settings
+        problems, plan, health = [], None, {}
+        try:
+            soc_problem = await self._push_soc()
+            if soc_problem:
+                problems.append(soc_problem)
+            health = await self.client.health()
+            plan = await self.client.plan()
+            if plan.get("id") != self._solution_id:
+                self._solution = await self.client.solution()
+                self._solution_id = plan.get("id")
+        except EosError as error:
+            _LOGGER.warning("EOS: %s", error)
+            problems.append("eos_unreachable")
+        command = current_command(
+            plan, cfg[CONF_RESOURCE], now, cfg[CONF_MAX_CHARGE_W], cfg[CONF_MAX_DISCHARGE_W],
+            timedelta(minutes=cfg.get(CONF_MAX_PLAN_AGE_MIN, DEFAULT_MAX_PLAN_AGE_MIN)))
+        if command.reason != "plan":
+            problems.append(command.reason)
+        await self._execute(command)
+        return {"command": command, "plan": plan or {}, "health": health, "problems": problems,
+                "solution": self._solution or {},
+                "series": series(self._solution, cfg[CONF_RESOURCE])}
+
+    async def _execute(self, command: Command, force: bool = False) -> None:
+        """Write to the hardware only on a change, and again after the re-assert time."""
+        if not self.control:
+            return
+        now = dt_util.utcnow()
+        reassert = timedelta(minutes=self.settings.get(CONF_REASSERT_MIN, DEFAULT_REASSERT_MIN))
+        unchanged = self._applied == command.key() and self._applied_at and now - self._applied_at < reassert
+        if unchanged and not force:
+            return
+        text = f"{command.mode} {'' if command.power_w is None else round(command.power_w)} ({command.reason})"
+        if self.dry_run:
+            self.last_action = "dry run: " + text
+            _LOGGER.info("EOS Cockpit dry run: would apply %s", text)
+        else:
+            try:
+                self.last_action = await self.driver.apply(command)
+                _LOGGER.info("EOS Cockpit applied %s: %s", text, self.last_action)
+            except Exception as error:  # noqa: BLE001 - a hardware error must not stop the polling
+                self.last_action = f"error: {error}"
+                _LOGGER.error("EOS Cockpit could not apply %s: %s", text, error)
+                return  # not marked as applied: the next cycle tries again
+        self._applied, self._applied_at, self.last_action_at = command.key(), now, now
+
+    async def release(self) -> None:
+        """Hand the hardware back: neutral state, written once even when nothing changed."""
+        was = self.control
+        self.control = True
+        await self._execute(fallback("released"), force=True)
+        self.control = was
+        self._applied = None
