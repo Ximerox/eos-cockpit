@@ -349,6 +349,7 @@ table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numer
 th { text-align:left; font-weight:500; color:var(--ink2); padding:6px 8px 6px 0; border-bottom:1px solid var(--line); }
 td { padding:7px 8px 7px 0; border-bottom:1px solid var(--line); } tr:last-child td { border-bottom:0; }
 td.num, th.num { text-align:right; padding-right:0; padding-left:8px; }
+td.num + td:not(.num), th.num + th:not(.num) { padding-left:28px; }
 details summary { cursor:pointer; font-size:16px; font-weight:600; list-style-position:outside; }
 details[open] summary { margin-bottom:10px; }
 .scroll { max-height:420px; overflow:auto; }
@@ -772,14 +773,22 @@ class EosCockpitPanel extends HTMLElement {
       <td class="num">${avg == null ? "–" : this._num(avg, 1) + " ct"}${later}</td><td class="num">${this._span(seg.end - seg.start)}</td></tr>`;
     }).join("");
     const byTime = new Map(x.plan.map((r) => [r.t, r]));
-    const hours = x.fc.filter((r) => r.t + HOUR > x.now && r.t < x.planEnd && new Date(r.t).getMinutes() === 0).map((r) => {
-      const p = byTime.get(r.t) || {};
-      return `<tr><td>${this._day(r.t)} ${this._clock(r.t)}</td><td class="num">${this._num(r.price, 1)}</td><td class="num">${this._num((r.pv || 0) / 1000, 2)}</td>
-        <td class="num">${this._num((r.load || 0) / 1000, 2)}</td><td class="num">${p.soc == null ? "–" : this._num(p.soc)}</td><td>${p.mode ? t.mode[p.mode] : "–"}</td></tr>`;
+    // One row per hour: energy is the sum of its quarter hours, the price their mean, state of charge and mode at its start.
+    const byHour = new Map();
+    for (const r of x.fc) {
+      const start = r.t - (r.t % HOUR);
+      if (start + HOUR > x.now && start < x.planEnd) byHour.set(start, [...(byHour.get(start) || []), r]);
+    }
+    const hours = [...byHour].map(([start, slots]) => {
+      const p = byTime.get(start) || byTime.get(slots[0].t) || {};
+      const kwh = (name) => slots.reduce((sum, r) => sum + (r[name] || 0), 0) / 4000;
+      const prices = slots.map((r) => r.price).filter((v) => v != null);
+      return `<tr><td>${this._day(start)} ${this._clock(start)}</td><td class="num">${prices.length ? this._num(prices.reduce((a, b) => a + b, 0) / prices.length, 1) : "–"}</td><td class="num">${this._num(kwh("pv"), 2)}</td>
+        <td class="num">${this._num(kwh("load"), 2)}</td><td class="num">${p.soc == null ? "–" : this._num(p.soc)}</td><td>${p.mode ? t.mode[p.mode] : "–"}</td></tr>`;
     }).join("");
     return { schedule: `<div class="card"><div class="head"><h2>${t.schedule}</h2></div>
         <table><thead><tr><th>${t.time}</th><th>${t.mode_col}</th><th class="num">${t.avg_price}</th><th class="num">${t.duration}</th></tr></thead><tbody>${rows}</tbody></table></div>`, table: `<div class="card"><details><summary>${t.table}</summary><div class="scroll"><table><thead><tr><th>${t.time}</th><th class="num">${t.price} ct</th>
-        <th class="num">${t.pv} kW</th><th class="num">${t.load} kW</th><th class="num">${t.soc} %</th><th>${t.mode_col}</th></tr></thead><tbody>${hours}</tbody></table></div></details></div>` };
+        <th class="num">${t.pv} kWh</th><th class="num">${t.load} kWh</th><th class="num">${t.soc} %</th><th>${t.mode_col}</th></tr></thead><tbody>${hours}</tbody></table></div></details></div>` };
   }
 
   /* Price as a strip (one hue, pale to strong) above the planned mode, on one time axis. */
