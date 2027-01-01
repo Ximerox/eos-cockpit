@@ -21,6 +21,7 @@ from .const import (CONF_SOLCAST_KEY, CONF_SOLCAST_SITE, CONF_LOAD_POWER, CONF_D
                     CONF_MAX_PLAN_AGE_MIN, CONF_REASSERT_MIN, CONF_RESOURCE, CONF_SOC, CONF_URL,
                     DEFAULT_MAX_PLAN_AGE_MIN, DEFAULT_REASSERT_MIN, DOMAIN, FORECAST_KEYS, UPDATE_INTERVAL_S)
 from .eos_client import EosClient, EosError
+from .journal import ERROR, IN, OUT, SWITCH, Journal, short
 from .eos_config import K_LOAD_SOURCE, K_PV_PROVIDER, LOAD_HISTORY, PV_SOLCAST
 from .load_forecast import forecast as load_forecast
 from .plan import MODE_EXPORT, Command, current_command, fallback, forced, series
@@ -36,6 +37,8 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
         self.client = EosClient(async_get_clientsession(hass), self.settings[CONF_URL])
         self.driver = drivers.create(hass, self.settings.get(CONF_DRIVER, "none"),
                                      self.settings.get(CONF_DRIVER_OPTIONS))
+        # The journal outlives a reload of the entry (every save reloads), not a restart.
+        self.journal: Journal = hass.data.setdefault(f"{DOMAIN}_journal", {}).setdefault(entry.entry_id, Journal())
         self.control = False  # set by the switch entities
         self.dry_run = True
         self.last_action = "none"
@@ -54,6 +57,9 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
         self.override = None  # {"mode", "power_w", "until"}: a mode the user forces; kept over restarts
         self._override_loaded = False
 
+    def log(self, kind: str, code: str, data: dict | None = None, key: str | None = None) -> None:
+        self.journal.add(kind, code, data, when=dt_util.utcnow(), key=key)
+
     async def _push_soc(self) -> str | None:
         """Give EOS the state of charge; EOS plans with an empty battery without it."""
         state = self.hass.states.get(self.settings.get(CONF_SOC, ""))
@@ -68,6 +74,7 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
         # Stamped with now: a sensor that reports only changes (a full battery) is still current.
         await self.client.put_measurement(f"{self.settings[CONF_RESOURCE]}-soc-factor",
                                           round(percent / 100, 4), dt_util.now())
+        self.log(OUT, "soc", {"percent": percent, "key": f"{self.settings[CONF_RESOURCE]}-soc-factor"}, key="soc")
         return None
 
     async def _async_update_data(self) -> dict:
@@ -87,19 +94,38 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
                 self._solution = await self.client.solution()
                 self._solution_id = plan.get("id")
                 await self._load_forecast()
+                self._log_plan(plan)
         except EosError as error:
             _LOGGER.warning("EOS: %s", error)
             problems.append("eos_unreachable")
+            self.log(ERROR, "eos_error", {"text": short(str(error))}, key=str(error)[:80])
         command = current_command(
             plan, cfg[CONF_RESOURCE], now, cfg[CONF_MAX_CHARGE_W], cfg[CONF_MAX_DISCHARGE_W],
             timedelta(minutes=cfg.get(CONF_MAX_PLAN_AGE_MIN, DEFAULT_MAX_PLAN_AGE_MIN)))
         if command.reason != "plan":
             problems.append(command.reason)
+        for problem in problems:
+            if problem != "eos_unreachable":
+                self.log(ERROR, "problem", {"problem": problem}, key=problem)
         command = await self._overridden(command, now)
         await self._execute(command)
         return {"command": command, "plan": plan or {}, "health": health, "problems": problems,
                 "solution": self._solution or {}, "forecast": self._forecast,
                 "series": series(self._solution, cfg[CONF_RESOURCE])}
+
+    def _log_plan(self, plan: dict) -> None:
+        """A new plan: its mode changes for the battery, and what the solution costs."""
+        steps, last = [], None
+        for row in plan.get("instructions") or []:
+            if row.get("resource_id") != self.settings[CONF_RESOURCE] or row.get("operation_mode_id") == last:
+                continue
+            last = row.get("operation_mode_id")
+            steps.append({"t": row.get("execution_time"), "mode": last, "factor": row.get("operation_mode_factor")})
+        solution = self._solution or {}
+        self.log(IN, "plan", {
+            "generated": plan.get("generated_at"), "steps": steps, "costs": solution.get("total_costs_amt"),
+            "revenues": solution.get("total_revenues_amt"), "losses_wh": solution.get("total_losses_energy_wh"),
+        }, key="|".join(f"{step['t']}{step['mode']}" for step in steps[1:]) or "steady")
 
     @property
     def solcast_info(self) -> dict | None:
@@ -134,10 +160,14 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
                     state["forecast"] = solcast.parse(await answer.json(content_type=None))
                 state.update(ok=True, error=None, fetched=now.isoformat())
                 self._solcast_sent = False
+                self.log(IN, "solcast", {"days": solcast.kwh_by_day(state["forecast"], dt_util.DEFAULT_TIME_ZONE),
+                                         "values": len(state["forecast"]["watts"])})
             except PermissionError:
                 state.update(ok=False, error="limit")
+                self.log(ERROR, "problem", {"problem": "solcast_limit"})
             except (aiohttp.ClientError, TimeoutError, ValueError) as error:
                 state.update(ok=False, error="failed")
+                self.log(ERROR, "solcast_error", {"text": type(error).__name__})
                 _LOGGER.warning("Solcast: %s", type(error).__name__ if isinstance(error, aiohttp.ClientResponseError)
                                 else error)
             await self._solcast_store.async_save(state)
@@ -145,6 +175,8 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
         if state.get("forecast") and fetched and not self._solcast_sent and now - fetched < solcast.MAX_AGE:
             await self.client.import_prediction(PV_SOLCAST, solcast.eos_import(state["forecast"]))
             self._solcast_sent = True
+            self.log(OUT, "pv_import", {"provider": PV_SOLCAST, "values": len(state["forecast"]["watts"]),
+                                        "start": state["forecast"]["start"], "minutes": state["forecast"]["minutes"]})
         if state.get("ok", True):
             return None
         return "solcast_limit" if state.get("error") == "limit" else "solcast_failed"
@@ -179,6 +211,9 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
         await self.client.import_prediction("LoadImport", {
             "start_datetime": start.isoformat(), "interval": "1 hour", "loadforecast_power_w": values})
         self._load_pushed_at = now
+        self.log(OUT, "load_import", {"provider": "LoadImport", "values": len(values), "start": start.isoformat(),
+                                      "hours_of_history": len(samples), "kwh_today": round(sum(values[:24]) / 1000, 1),
+                                      "first_day_w": [round(value) for value in values[:24]]})
         self.load_info = {"hours": len(samples), "kwh_per_day": round(sum(values[:24]) / 1000, 1)}
         _LOGGER.info("EOS Cockpit load forecast from %s hours of history: %s kWh today",
                      len(samples), self.load_info["kwh_per_day"])
@@ -213,6 +248,8 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
     async def set_override(self, override: dict | None, refresh: bool = True) -> None:
         had = self.override
         self.override = override
+        if override or had:
+            self.log(SWITCH, "override", override or {"ended": True})
         self._override_loaded = True
         await self._override_store.async_save(override or {})
         self._applied = None
@@ -234,13 +271,18 @@ class EosCoordinator(DataUpdateCoordinator[dict]):
         if self.dry_run:
             self.last_action = "dry run: " + text
             _LOGGER.info("EOS Cockpit dry run: would apply %s", text)
+            self.log(SWITCH, "dry_run", {"mode": command.mode, "power_w": command.power_w, "reason": command.reason,
+                                         "eos_mode": command.eos_mode}, key=text)
         else:
             try:
                 self.last_action = await self.driver.apply(command)
                 _LOGGER.info("EOS Cockpit applied %s: %s", text, self.last_action)
+                self.log(SWITCH, "applied", {"mode": command.mode, "power_w": command.power_w, "reason": command.reason,
+                                             "eos_mode": command.eos_mode, "done": self.last_action}, key=text)
             except Exception as error:  # noqa: BLE001 - a hardware error must not stop the polling
                 self.last_action = f"error: {error}"
                 _LOGGER.error("EOS Cockpit could not apply %s: %s", text, error)
+                self.log(ERROR, "switch_error", {"mode": command.mode, "text": short(str(error))}, key=text)
                 return  # not marked as applied: the next cycle tries again
         self._applied, self._applied_at, self.last_action_at = command.key(), now, now
 

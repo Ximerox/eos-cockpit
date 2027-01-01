@@ -84,7 +84,20 @@ const TEXT = {
         driver: ["Modul", "„Eigene Skripte“ passt zu jedem Wechselrichter. „Keines“ zeigt nur an."],
       },
     },
-    tabs: { overview: "Übersicht", forecast: "Prognose", settings: "Einstellungen" },
+    tabs: { overview: "Übersicht", forecast: "Prognose", log: "Log", settings: "Einstellungen" },
+    log: {
+      title: "Log", desc: "Was an EOS ging, was von EOS kam, was geschaltet wurde und was schiefging. Wiederholungen sind zusammengefasst. Das Log beginnt mit jedem Neustart von Home Assistant neu.",
+      all: "Alle", kinds: { out: "An EOS", in: "Empfangen", switch: "Schalten", error: "Fehler" }, refresh: "Aktualisieren", empty: "Noch keine Einträge.",
+      times: "mal seit", details: "Details", steady: "keine Wechsel",
+      soc: (d) => `Ladestand ${d.percent} % gemeldet`,
+      load_import: (d) => `Lastprognose übergeben: ${d.values} Stunden, heute ${String(d.kwh_today).replace(".", ",")} kWh`,
+      pv_import: (d) => `PV-Prognose (Solcast) übergeben: ${d.values} Werte`,
+      config: (d) => `Konfiguration geschrieben: ${d.writes.length} ${d.writes.length === 1 ? "Wert" : "Werte"}`,
+      plan: "Neuer Plan", solcast: "Solcast abgerufen", costs: "Kosten",
+      dry_run: "Trockenlauf, nicht geschaltet", applied: "Geschaltet", override_on: "Übersteuerung gestartet", override_off: "Übersteuerung beendet",
+      eos_error: "EOS-Fehler", solcast_error: "Solcast-Fehler", switch_error: "Schalten fehlgeschlagen",
+      reasons: { plan: "laut Plan", override: "Übersteuerung", released: "Rückgabe an den Wechselrichter" },
+    },
     timeline: "Was passiert wann?", timeline_price: "Strompreis: blass = günstig", timeline_dear: "kräftig = teuer", row_price: "Netzstrompreis", row_battery: "Speicher",
     control_title: "Steuerung", control_desc: "Aus: EOS Cockpit zeigt den Plan nur an. An: der Plan wird ausgeführt.",
     dry_desc: "An: Es wird nur protokolliert, was geschaltet würde. Aus: Die Anlage wird wirklich geschaltet.",
@@ -179,7 +192,20 @@ const TEXT = {
         driver: ["Module", "“Own scripts” fits every inverter. “None” only displays."],
       },
     },
-    tabs: { overview: "Overview", forecast: "Forecast", settings: "Settings" },
+    tabs: { overview: "Overview", forecast: "Forecast", log: "Log", settings: "Settings" },
+    log: {
+      title: "Log", desc: "What went to EOS, what came from EOS, what was switched and what failed. Repeats are folded. The log starts anew with every restart of Home Assistant.",
+      all: "All", kinds: { out: "To EOS", in: "Received", switch: "Switching", error: "Errors" }, refresh: "Refresh", empty: "No entries yet.",
+      times: "times since", details: "Details", steady: "no changes",
+      soc: (d) => `State of charge ${d.percent} % reported`,
+      load_import: (d) => `Load forecast handed over: ${d.values} hours, today ${d.kwh_today} kWh`,
+      pv_import: (d) => `PV forecast (Solcast) handed over: ${d.values} values`,
+      config: (d) => `Configuration written: ${d.writes.length} ${d.writes.length === 1 ? "value" : "values"}`,
+      plan: "New plan", solcast: "Solcast fetched", costs: "costs",
+      dry_run: "Dry run, not switched", applied: "Switched", override_on: "Override started", override_off: "Override ended",
+      eos_error: "EOS error", solcast_error: "Solcast error", switch_error: "Switching failed",
+      reasons: { plan: "by plan", override: "override", released: "handed back to the inverter" },
+    },
     timeline: "What happens when?", timeline_price: "Price: pale = cheap", timeline_dear: "strong = expensive", row_price: "Grid price", row_battery: "Battery",
     control_title: "Control", control_desc: "Off: EOS Cockpit only shows the plan. On: the plan is carried out.",
     dry_desc: "On: only logs what would be switched. Off: the system is really switched.",
@@ -197,6 +223,7 @@ const TEXT = {
 const HOUR = 3600e3;
 const esc = (value) => String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const MODES = ["normal", "charge", "hold", "export"];
+const EOS_MODES = { SELF_CONSUMPTION: "normal", PEAK_SHAVING: "normal", FORCED_CHARGE: "charge", GRID_SUPPORT_IMPORT: "charge", NON_EXPORT: "hold", IDLE: "hold", GRID_SUPPORT_EXPORT: "export" };
 
 const STYLE = `
 :host { display:block; min-height:100vh; background:var(--primary-background-color); color:var(--primary-text-color);
@@ -263,6 +290,15 @@ button.ghost.wide { justify-self:start; }
 .seg button { font:inherit; font-size:13.5px; height:34px; padding:0 12px; border-radius:17px; border:1px solid var(--line); background:none; color:var(--ink); cursor:pointer; display:inline-flex; align-items:center; }
 .seg button[aria-pressed="true"] { border-color:var(--primary-color,#257de0); box-shadow:inset 0 0 0 1px var(--primary-color,#257de0); font-weight:600; }
 .ovform .rowline { border-bottom:0; padding-bottom:0; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.logrow { display:grid; grid-template-columns:132px 120px minmax(0,1fr); gap:12px; padding:10px 0; border-bottom:1px solid var(--line); font-size:13.5px; align-items:start; }
+.logrow:last-child { border-bottom:0; } .logrow time { color:var(--ink2); font-variant-numeric:tabular-nums; }
+.logrow .kind { display:inline-flex; align-items:center; gap:7px; font-weight:600; font-size:12.5px; }
+.logrow .kind svg { width:14px; height:14px; flex:none; } .logrow .rep { color:var(--ink2); font-size:12px; margin-left:8px; white-space:nowrap; }
+.logrow details { margin-top:4px; } .logrow summary { cursor:pointer; color:var(--ink2); font-size:12px; }
+.logrow pre { margin:6px 0 0; padding:10px; background:var(--primary-background-color); border:1px solid var(--line); border-radius:8px; font-size:12px; overflow:auto; max-height:260px; white-space:pre-wrap; word-break:break-word; color:var(--ink); }
+.k-out { color:var(--load); } .k-in { color:var(--bat); } .k-switch { color:var(--warn); } .k-error { color:var(--crit); } .logrow .kind span { color:var(--ink); }
+@media (max-width:700px) { .logrow { grid-template-columns:1fr; gap:2px; } }
 .top { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr); gap:16px; }
 .left { display:grid; gap:16px; align-content:start; min-width:0; }
 .hero .label, .tile .label, .card h2 { font-size:13px; font-weight:500; color:var(--ink2); margin:0; }
@@ -791,6 +827,61 @@ class EosCockpitPanel extends HTMLElement {
       <div class="rowline"><div><b>${t.effect_now}</b></div><span class="pill"><i class="dot ${tone}"></i>${effect}</span></div>`;
   }
 
+  /* ---------- log tab ---------- */
+  async _loadLog() {
+    try { this._log = (await this._hass.callWS({ type: "eos_cockpit/log" })).entries; this._logError = null; }
+    catch (error) { this._logError = (error && error.message) || String(error); }
+    const box = this.shadowRoot.getElementById("log");
+    if (box) {
+      const open = [...box.querySelectorAll("details[open]")].map((el) => el.dataset.id);
+      box.innerHTML = this._logRows();
+      for (const id of open) { const el = box.querySelector(`details[data-id="${id}"]`); if (el) el.open = true; }
+    }
+  }
+
+  _logText(e) {
+    const t = this.t, L = t.log, d = e.data || {};
+    const command = () => `${t.mode[d.mode] || d.mode}${d.power_w != null && d.mode !== "hold" && d.mode !== "normal" ? ` ${this._power(d.power_w)}` : ""}`;
+    switch (e.code) {
+      case "plan": {
+        const changes = (d.steps || []).slice(1).map((step) => `${this._clock(+new Date(step.t))} ${t.mode[EOS_MODES[step.mode]] || step.mode}`);
+        return `${L.plan}: ${changes.length ? changes.join(" → ") : L.steady}${d.costs != null ? ` · ${L.costs} ${this._num(d.costs, 2)} €` : ""}`;
+      }
+      case "solcast": return `${L.solcast}: ${Object.entries(d.days || {}).map(([day, kwh]) => `${day.slice(8)}.${day.slice(5, 7)}. ${this._num(kwh, 1)} kWh`).join(", ")}`;
+      case "dry_run": return `${L.dry_run}: ${command()} (${L.reasons[d.reason] || t.status[d.reason] || d.reason})`;
+      case "applied": return `${L.applied}: ${command()} (${L.reasons[d.reason] || t.status[d.reason] || d.reason})`;
+      case "override": return d.ended ? L.override_off : `${L.override_on}: ${command()} ${t.until} ${this._clock(+new Date(d.until))}`;
+      case "problem": return t.status[d.problem] || d.problem;
+      case "eos_error": case "solcast_error": case "switch_error": return `${L[e.code]}: ${d.text || ""}`;
+      default: return typeof L[e.code] === "function" ? L[e.code](d) : e.code;
+    }
+  }
+
+  _logRows() {
+    const L = this.t.log;
+    if (this._logError) return `<p class="note crit">${esc(this._logError)}</p>`;
+    if (!this._log) return `<p class="note">${this.t.loading}</p>`;
+    const filter = this._logFilter || "all";
+    const rows = this._log.filter((e) => filter === "all" || e.kind === filter);
+    if (!rows.length) return `<p class="note">${L.empty}</p>`;
+    const icon = { out: "M3 8h9M8 4l4 4-4 4", in: "M13 8H4M8 4 4 8l4 4", switch: "M8 2v6M4.5 4.5a5 5 0 1 0 7 0", error: "M8 2 1.5 13.5h13zM8 6.5v3.5M8 12v.5" };
+    const stamp = (iso) => { const ms = +new Date(iso); return `${this._day(ms)} ${new Date(ms).toLocaleTimeString(this.locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`; };
+    return rows.map((e) => `<div class="logrow"><time>${stamp(e.t)}</time>
+      <span class="kind k-${e.kind}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon[e.kind] || ""}"/></svg><span>${L.kinds[e.kind] || e.kind}</span></span>
+      <div>${esc(this._logText(e))}${e.count > 1 ? `<span class="rep">${e.count} ${L.times} ${stamp(e.first)}</span>` : ""}
+        <details data-id="${e.id}"><summary>${L.details}</summary><pre>${esc(JSON.stringify(e.data, null, 2))}</pre></details></div></div>`).join("");
+  }
+
+  _logTab() {
+    const L = this.t.log, filter = this._logFilter || "all";
+    this._loadLog();
+    const chip = (name, label) => `<button type="button" data-logfilter="${name}" aria-pressed="${name === filter}">${label}</button>`;
+    return `<div class="card"><div class="head"><div><h2>${L.title}</h2><p class="desc">${L.desc}</p></div>
+      <div class="chips seg">${chip("all", L.all)}${Object.entries(L.kinds).map(([name, label]) => chip(name, label)).join("")}
+        <button class="ghost" type="button" data-logfilter="refresh">${L.refresh}</button></div></div>
+      <div id="log">${this._logRows()}</div></div>`;
+  }
+
   /* ---------- settings tab ---------- */
   async _loadSettings(keepMessage) {
     this._setLoading = true;
@@ -1011,6 +1102,7 @@ class EosCockpitPanel extends HTMLElement {
     this._charts = {};
     const x = this._derive(), v = this._liveValues();
     const tab = this._tab || "overview";
+    if (tab === "log" && root.getElementById("log")) { this._liveKey = ""; this._live(); this._loadLog(); return; }  // keeps open details
     if (tab === "settings" && root.getElementById("settings-form")) {  // keep the form the user is typing in
       this._liveKey = ""; this._live(); this._renderOverride();
       return;
@@ -1018,12 +1110,13 @@ class EosCockpitPanel extends HTMLElement {
     let body;
     if (tab === "forecast") body = `${this._chartsHtml(x)}${this._bottom(x).table}`;
     else if (tab === "settings") body = this._settings();
+    else if (tab === "log") body = this._logTab();
     else body = `<div class="top"><div class="left">${this._hero(x)}<div class="tiles">${this._tiles(x, v)}</div></div>
         <div class="card flow"><div class="head"><h2>${t.flow}</h2></div><div id="flow">${this._flow(v)}</div></div></div>
       ${this._timeline(x)}${this._bottom(x).schedule}`;
     root.innerHTML = `<style>${STYLE}</style><div class="wrap">
       <header>${menu}<h1>${t.title}</h1><div id="pills" style="display:contents">${this._pills()}</div></header>
-      <nav role="tablist">${["overview", "forecast", "settings"].map((name) => `<button role="tab" data-tab="${name}" aria-selected="${name === tab}">${t.tabs[name]}</button>`).join("")}</nav>
+      <nav role="tablist">${["overview", "forecast", "log", "settings"].map((name) => `<button role="tab" data-tab="${name}" aria-selected="${name === tab}">${t.tabs[name]}</button>`).join("")}</nav>
       <div class="stack">${body}</div></div>`;
     if (open && root.querySelector("details")) root.querySelector("details").open = true;
     this._liveKey = "";
@@ -1049,6 +1142,14 @@ class EosCockpitPanel extends HTMLElement {
           const on = flag.getAttribute("aria-pressed") !== "true";
           if (flag.dataset.key) this._form[flag.dataset.key] = on; else this._form.driver_options[flag.dataset.dkey] = on;
           flag.setAttribute("aria-pressed", on); this._dirty = true;
+        }
+        const chip = event.target.closest("[data-logfilter]");
+        if (chip) {
+          if (chip.dataset.logfilter !== "refresh") {
+            this._logFilter = chip.dataset.logfilter;
+            for (const el of root.querySelectorAll("[data-logfilter]")) el.setAttribute("aria-pressed", el.dataset.logfilter === this._logFilter);
+          }
+          this._loadLog();
         }
         const act = event.target.closest("[data-act]");
         if (act && !act.disabled) this._act(act);

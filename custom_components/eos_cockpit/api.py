@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 from . import drivers
 from .const import (CONF_DRIVER_OPTIONS, CONF_RESOURCE, CONF_SOLCAST_KEY, CONF_URL, MODES)
 from .eos_client import EosClient, EosError
+from .journal import short
 from .eos_config import K_LAT, K_LON, K_TIMEZONE, K_TOKEN, TOKEN_PATH, get, plan_writes, read_values
 
 from .const import (CONF_BATTERY_CHARGE_POSITIVE, CONF_BATTERY_POWER, CONF_DRIVER, CONF_GRID_IMPORT_POSITIVE,
@@ -92,6 +93,14 @@ def _driver_forms(options_by_driver: dict) -> dict:
     return forms
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/log"})
+@callback
+def ws_log(hass: HomeAssistant, connection, msg) -> None:
+    coordinator = _coordinator(hass, connection, msg)
+    if coordinator:
+        connection.send_result(msg["id"], {"entries": coordinator.journal.entries()})
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/settings"})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -151,12 +160,16 @@ async def ws_save(hass: HomeAssistant, connection, msg) -> None:
             await client.save_config()
     except EosError as err:
         _LOGGER.warning("EOS Cockpit could not write to EOS: %s", err)
+        coordinator.log("error", "eos_error", {"text": short(str(err))})
         connection.send_error(msg["id"], "eos_rejected", str(err)[:300])
         return
     except (KeyError, TypeError, ValueError) as err:  # a value the form let through but EOS cannot take
         connection.send_error(msg["id"], "invalid", f"{type(err).__name__}: {err}"[:300])
         return
     paths = [path for path, _ in writes]
+    if writes:
+        coordinator.log("out", "config", {"writes": [[path, "***" if path == TOKEN_PATH else short(value, 200)]
+                                                     for path, value in writes]})
     _LOGGER.info("EOS Cockpit wrote to EOS: %s", ", ".join(paths) or "nothing")
     connection.send_result(msg["id"], {"written": paths})
     hass.config_entries.async_update_entry(coordinator.config_entry, options=values)  # reloads the entry
@@ -195,5 +208,5 @@ def ws_data(hass: HomeAssistant, connection, msg) -> None:
 
 @callback
 def async_register(hass: HomeAssistant) -> None:
-    for command in (ws_data, ws_settings, ws_save, ws_override):
+    for command in (ws_data, ws_log, ws_settings, ws_save, ws_override):
         websocket_api.async_register_command(hass, command)

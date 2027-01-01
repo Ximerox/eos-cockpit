@@ -70,3 +70,7 @@ Drei Tabs: Übersicht (Kacheln, Energiefluss, Zeitleiste, Fahrplan), Prognose (D
 Der Tab „Einstellungen" enthält alle Einstellungen mit Beschreibung: EOS-Server, Standort, PV-Flächen und Prognose, Strompreis, Verbrauch und Wetter, Speicher (mit Verschleißkosten), Wechselrichter und Netzanschluss, Planung (Horizont, Takt), Messwerte und Steuermodul. „Speichern und an EOS übertragen" schreibt nur, was von EOS abweicht. Der Dialog unter Geräte & Dienste bleibt als zweiter Weg erhalten.
 
 Mit der Übersteuerung lässt sich eine Betriebsart (Normalbetrieb, Netzladen mit Leistung, Entladen sperren, Einspeisen) für 15 Minuten bis 12 Stunden erzwingen. Sie gilt auch bei ausgeschalteter Steuerung, übersteht einen Neustart und endet von selbst; im Trockenlauf wird nur protokolliert.
+
+## Log
+
+Der Tab „Log" zeigt, was an EOS ging (Ladestand, Prognosen, Konfiguration), was von EOS und Solcast kam (Pläne mit Wechseln und Kosten), was geschaltet wurde und was fehlschlug. Wiederholungen werden zusammengefasst, jede Zeile lässt sich für die Rohdaten aufklappen. Das Log hält 400 Einträge im Speicher und beginnt mit jedem Neustart von Home Assistant neu.

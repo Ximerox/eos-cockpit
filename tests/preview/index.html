@@ -19,6 +19,7 @@
     callWS: async (msg) => {
       if (msg.type === "eos_cockpit/data") return mock.data;
       if (msg.type === "eos_cockpit/settings") return mock.settings;
+      if (msg.type === "eos_cockpit/log") return { entries: mock.log };
       if (msg.type === "eos_cockpit/save") { console.log("save", JSON.stringify(msg.values)); return { written: ["a/b", "c/d"] }; }
       if (msg.type === "eos_cockpit/override") { const o = msg.mode ? { mode: msg.mode, power_w: msg.power_w ?? null, until: new Date(Date.now() + msg.minutes * 60e3).toISOString() } : null; mock.data.override = o; return { override: o }; }
       return msg.type.startsWith("recorder") ? mock.stats : {};
